@@ -1,0 +1,86 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Set up Home Assistant FX",
+        "description": "Choose a media player entity (including Spotify) to trigger automatic playback, and the lights to control.",
+        "data": {
+          "media_player": "Media player",
+          "lights": "Target lights",
+          "default_sequence": "Default sequence",
+          "engine": "Live effect engine",
+          "live_backend": "Live output mode",
+          "ledfx_url": "LedFx server URL",
+          "ledfx_virtual": "LedFx virtual ID",
+          "ledfx_effect": "LedFx effect type",
+          "wled_host": "WLED host or IP address",
+          "wled_led_count": "Number of LEDs",
+          "wled_udp_port": "WLED UDP port",
+          "auto_play": "Start a sequence when media starts playing"
+        }
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "Only one Home Assistant FX instance is supported."
+    },
+    "error": {
+      "ledfx_fields_required": "Enter the LedFx server URL, virtual ID, and effect type when LedFx is selected.",
+      "invalid_ledfx_url": "Enter a valid HTTP or HTTPS LedFx server URL without credentials.",
+      "wled_fields_required": "Enter the WLED host and the number of LEDs when WLED UDP is selected."
+    }
+  },
+  "services": {
+    "delete_sequence": {
+      "name": "Delete sequence",
+      "description": "Delete a stored lighting sequence.",
+      "fields": {
+        "sequence_id": {
+          "name": "Sequence ID",
+          "description": "ID of the sequence to delete."
+        }
+      }
+    },
+    "auto_configure": {
+      "name": "Auto-configure",
+      "description": "Use a Home Assistant conversation agent to choose FX targets and create a sequence.",
+      "fields": {
+        "prompt": {
+          "name": "Configuration request",
+          "description": "Describe the room, music, or lighting atmosphere you want."
+        },
+        "agent_id": {
+          "name": "Conversation agent",
+          "description": "Home Assistant conversation agent used to create the configuration."
+        }
+      }
+    },
+    "generate_track_sequence": {
+      "name": "Generate sequence for current track",
+      "description": "Use the selected player's current music metadata to generate and save a sequence.",
+      "fields": {
+        "sequence_id": {
+          "name": "Sequence ID",
+          "description": "ID used to store the generated sequence."
+        },
+        "agent_id": {
+          "name": "Conversation agent",
+          "description": "Home Assistant conversation agent used to create the sequence."
+        }
+      }
+    },
+    "set_track_prefetch": {
+      "name": "Set next-track pre-cache",
+      "description": "Enable or disable AI sequence generation for the next track exposed by the configured media player.",
+      "fields": {
+        "enabled": {
+          "name": "Enabled",
+          "description": "Generate and cache the next track's sequence with AI."
+        },
+        "agent_id": {
+          "name": "Conversation agent",
+          "description": "Home Assistant conversation agent used for pre-caching."
+        }
+      }
+    }
+  }
+}

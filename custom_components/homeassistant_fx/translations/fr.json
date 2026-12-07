@@ -1,0 +1,86 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Configurer Home Assistant FX",
+        "description": "Choisissez une entité de lecteur (y compris Spotify) pour déclencher la lecture automatique, ainsi que les lumières à contrôler.",
+        "data": {
+          "media_player": "Lecteur multimédia",
+          "lights": "Lumières cibles",
+          "default_sequence": "Séquence automatique",
+          "engine": "Moteur d’effet live",
+          "live_backend": "Mode de sortie live",
+          "ledfx_url": "URL du serveur LedFx",
+          "ledfx_virtual": "Identifiant du virtual LedFx",
+          "ledfx_effect": "Type d’effet LedFx",
+          "wled_host": "Nom d’hôte ou adresse IP WLED",
+          "wled_led_count": "Nombre de LEDs",
+          "wled_udp_port": "Port UDP WLED",
+          "auto_play": "Lancer une séquence au démarrage de la musique"
+        }
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "Une seule instance de Home Assistant FX est prise en charge."
+    },
+    "error": {
+      "ledfx_fields_required": "Indiquez l’URL du serveur LedFx, l’identifiant du virtual et le type d’effet si LedFx est sélectionné.",
+      "invalid_ledfx_url": "Indiquez une URL HTTP ou HTTPS valide vers LedFx, sans identifiants de connexion.",
+      "wled_fields_required": "Indiquez l’hôte WLED et le nombre de LEDs si WLED UDP est sélectionné."
+    }
+  },
+  "services": {
+    "delete_sequence": {
+      "name": "Supprimer la séquence",
+      "description": "Supprimer une séquence lumineuse enregistrée.",
+      "fields": {
+        "sequence_id": {
+          "name": "Identifiant de séquence",
+          "description": "Identifiant de la séquence à supprimer."
+        }
+      }
+    },
+    "auto_configure": {
+      "name": "Configuration automatique",
+      "description": "Utiliser un agent Conversation de Home Assistant pour choisir les cibles FX et créer une séquence.",
+      "fields": {
+        "prompt": {
+          "name": "Demande de configuration",
+          "description": "Décrivez la pièce, la musique ou l’ambiance lumineuse souhaitée."
+        },
+        "agent_id": {
+          "name": "Agent Conversation",
+          "description": "Agent Conversation Home Assistant utilisé pour créer la configuration."
+        }
+      }
+    },
+    "generate_track_sequence": {
+      "name": "Générer une séquence pour le morceau actuel",
+      "description": "Utiliser les métadonnées musicales actuelles du lecteur sélectionné pour générer et enregistrer une séquence.",
+      "fields": {
+        "sequence_id": {
+          "name": "Identifiant de séquence",
+          "description": "Identifiant de stockage de la séquence générée."
+        },
+        "agent_id": {
+          "name": "Agent Conversation",
+          "description": "Agent Conversation Home Assistant utilisé pour créer la séquence."
+        }
+      }
+    },
+    "set_track_prefetch": {
+      "name": "Configurer la pré-génération du morceau suivant",
+      "description": "Activer ou désactiver la génération IA pour le prochain morceau exposé par le lecteur configuré.",
+      "fields": {
+        "enabled": {
+          "name": "Activée",
+          "description": "Générer et mettre en cache la séquence du morceau suivant avec l’IA."
+        },
+        "agent_id": {
+          "name": "Agent Conversation",
+          "description": "Agent Conversation Home Assistant utilisé pour la pré-génération."
+        }
+      }
+    }
+  }
+}

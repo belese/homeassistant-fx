@@ -1,0 +1,160 @@
+play_sequence:
+  name: Play sequence
+  description: Play a stored lighting sequence.
+  fields:
+    sequence_id:
+      name: Sequence ID
+      required: true
+      selector:
+        text:
+
+delete_sequence:
+  name: Delete sequence
+  description: Delete a stored lighting sequence.
+  fields:
+    sequence_id:
+      name: Sequence ID
+      required: true
+      selector:
+        text:
+
+generate_ambience:
+  name: Generate ambience
+  description: Ask a Home Assistant conversation agent to create and save a lighting sequence.
+  fields:
+    prompt:
+      name: Ambience request
+      description: Describe the mood or atmosphere you want.
+      required: true
+      selector:
+        text:
+          multiline: true
+    sequence_id:
+      name: Sequence ID
+      description: ID used to create or replace the generated sequence.
+      required: true
+      selector:
+        text:
+    agent_id:
+      name: Conversation agent
+      description: Home Assistant conversation agent used to generate the sequence.
+      required: true
+      selector:
+        text:
+
+generate_track_sequence:
+  name: Generate sequence for current track
+  description: Use the selected player's current music metadata to generate and save a sequence.
+  fields:
+    sequence_id:
+      name: Sequence ID
+      required: true
+      selector:
+        text:
+    agent_id:
+      name: Conversation agent
+      description: Home Assistant conversation agent used to create the sequence.
+      required: true
+      selector:
+        text:
+
+set_track_prefetch:
+  name: Set next-track pre-cache
+  description: Enable or disable AI sequence generation for the next track exposed by the configured media player.
+  fields:
+    enabled:
+      name: Enabled
+      required: true
+      selector:
+        boolean:
+    agent_id:
+      name: Conversation agent
+      description: Home Assistant conversation agent used for pre-caching.
+      required: false
+      selector:
+        text:
+
+auto_configure:
+  name: Auto-configure
+  description: Use a Home Assistant conversation agent to choose FX targets and create a sequence.
+  fields:
+    prompt:
+      name: Configuration request
+      description: Describe the room, music, or lighting atmosphere you want.
+      required: true
+      selector:
+        text:
+          multiline: true
+    agent_id:
+      name: Conversation agent
+      description: Home Assistant conversation agent used to create the configuration.
+      required: true
+      selector:
+        text:
+
+stop:
+  name: Stop
+  description: Stop sequence playback and turn the target lights off.
+save_sequence:
+  name: Save sequence
+  description: Create or replace a stored lighting sequence.
+  fields:
+    sequence:
+      name: Sequence
+      required: true
+      example: '{"id":"warm_swell","name":"Warm swell","repeat":true,"steps":[{"duration":2,"color":[255,80,20],"brightness":120}]}'
+      selector:
+        object:
+
+set_mode:
+  name: Set mode
+  description: Set automatic playback, live audio-reactive, or off mode.
+  fields:
+    mode:
+      name: Mode
+      required: true
+      selector:
+        select:
+          options:
+            - auto
+            - live
+            - off
+
+process_audio_frame:
+  name: Process audio frame
+  description: >
+    Render a normalized audio frame in live mode or, for native and WLED
+    outputs, while the selected media player is playing in auto mode.
+  fields:
+    bass:
+      name: Bass
+      required: true
+      selector:
+        number:
+          min: 0
+          max: 1
+          step: 0.01
+    mid:
+      name: Mid
+      required: true
+      selector:
+        number:
+          min: 0
+          max: 1
+          step: 0.01
+    treble:
+      name: Treble
+      required: true
+      selector:
+        number:
+          min: 0
+          max: 1
+          step: 0.01
+    rms:
+      name: RMS
+      required: true
+      selector:
+        number:
+          min: 0
+          max: 1
+          step: 0.01
