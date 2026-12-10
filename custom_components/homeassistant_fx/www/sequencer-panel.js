@@ -15,9 +15,25 @@ const TEXT = {
     timeline: "Timeline",
     total: "Total",
     addStep: "Add clip",
-    addTrack: "Add track",
+    addTrack: "Add rack",
     track: "Track",
     groupLights: "Track lights",
+    studioView: "Studio",
+    liveView: "Live view",
+    targetSearch: "Search lights",
+    targetAreas: "Select an area",
+    targetLabels: "Select a label",
+    targetHint: "Choose individual lights or select a whole area or label.",
+    onAir: "On air",
+    currentSequence: "Current sequence",
+    noActiveSequence: "No sequence is currently playing",
+    liveLights: "Live lights",
+    launchSequence: "Play a sequence",
+    lightOn: "On",
+    lightOff: "Off",
+    brightnessLabel: "Brightness",
+    liveAudio: "Audio reactive",
+    liveMode: "Live output",
     allLights: "All available lights",
     transitionLegend: "Striped area = transition",
     removeTrack: "Remove track",
@@ -93,9 +109,25 @@ const TEXT = {
     timeline: "Chronologie",
     total: "Durée",
     addStep: "Ajouter un clip",
-    addTrack: "Ajouter une piste",
+    addTrack: "Ajouter un rack",
     track: "Piste",
     groupLights: "Lumières de la piste",
+    studioView: "Éditeur",
+    liveView: "Vue en direct",
+    targetSearch: "Rechercher des lumières",
+    targetAreas: "Choisir une zone",
+    targetLabels: "Choisir une étiquette",
+    targetHint: "Choisissez des lumières ou toute une zone ou étiquette.",
+    onAir: "En cours",
+    currentSequence: "Séquence actuelle",
+    noActiveSequence: "Aucune séquence en cours",
+    liveLights: "Lumières en direct",
+    launchSequence: "Lancer une séquence",
+    lightOn: "Allumée",
+    lightOff: "Éteinte",
+    brightnessLabel: "Luminosité",
+    liveAudio: "Réaction audio",
+    liveMode: "Sortie live",
     allLights: "Toutes les lumières disponibles",
     transitionLegend: "Zone hachurée = transition",
     removeTrack: "Supprimer la piste",
@@ -173,12 +205,16 @@ const STYLE = `
     --fx-good: var(--success-color, #48d597);
     font-family: var(--paper-font-body1_-_font-family, Roboto, sans-serif);
   }
+
   * { box-sizing: border-box; }
   .page { min-height: 100vh; padding: 28px clamp(16px, 3vw, 42px) 48px; background: radial-gradient(ellipse at 50% -18%, color-mix(in srgb,var(--fx-accent) 12%,transparent), transparent 58%),var(--primary-background-color); }
   .topbar { display:flex; align-items:center; justify-content:space-between; gap:20px; margin:0 auto 22px; max-width:1600px; }
   h1 { margin:0; font-size:clamp(24px, 3vw, 34px); letter-spacing:-.04em; font-weight:750; }
   .subtitle { color:var(--fx-muted); margin:7px 0 0; font-size:14px; }
   .top-actions,.transport,.toolbar,.step-actions { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+  .view-tabs { display:flex; gap:4px; padding:4px; border:1px solid var(--fx-border); border-radius:12px; background:var(--primary-background-color); }
+  .view-tabs button { border:0; background:transparent; min-width:90px; }
+  .view-tabs button[aria-pressed="true"] { background:var(--fx-accent); color:#fff; font-weight:650; }
   button,select,input,textarea { font:inherit; }
   button { border:1px solid var(--fx-border); border-radius:10px; background:var(--fx-panel); color:inherit; padding:9px 13px; cursor:pointer; transition:transform .12s,border-color .12s,background .12s; }
   button:hover:not(:disabled) { transform:translateY(-1px); border-color:var(--fx-accent); }
@@ -235,8 +271,38 @@ const STYLE = `
   .clip-title { font-size:10px; font-weight:700; }
   .clip-time { font-size:10px; }
   .resize-handle { position:absolute; top:0; right:0; width:8px; height:100%; cursor:ew-resize; background:rgba(255,255,255,.24); }
-  .track-tools { display:flex; align-items:center; gap:8px; margin-bottom:10px; }
-  .track-tools select { min-width:180px; min-height:76px; }
+  .track-tools { display:flex; align-items:flex-start; gap:12px; margin-bottom:10px; }
+  .target-picker { display:grid; gap:10px; width:min(100%,520px); }
+  .target-picker input[type="search"] { width:100%; min-width:0; border:1px solid var(--fx-border); border-radius:10px; background:var(--primary-background-color); color:var(--primary-text-color); padding:11px 12px; }
+  .target-group-list { display:flex; flex-wrap:wrap; gap:7px; }
+  .target-group-button { min-height:38px; padding:8px 11px; border-radius:999px; font-size:12px; }
+  .target-group-button small { margin-left:5px; opacity:.72; }
+  .target-choices { max-height:220px; overflow:auto; display:grid; grid-template-columns:repeat(auto-fill,minmax(210px,1fr)); gap:6px; padding:2px; }
+  .target-choice { display:flex; align-items:center; gap:10px; min-height:48px; padding:8px 10px; border:1px solid var(--fx-border); border-radius:10px; background:color-mix(in srgb,var(--fx-panel) 80%,transparent); cursor:pointer; }
+  .target-choice:hover { border-color:var(--fx-accent); background:color-mix(in srgb,var(--fx-accent) 8%,var(--fx-panel)); }
+  .target-choice[hidden] { display:none; }
+  .target-choice input { width:18px; height:18px; flex:none; accent-color:var(--fx-accent); }
+  .target-choice span { min-width:0; display:grid; gap:3px; }
+  .target-choice strong,.target-choice small { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .target-choice strong { font-size:12px; }
+  .target-choice small { color:var(--fx-muted); font-size:10px; }
+  .target-picker-hint { margin:0; color:var(--fx-muted); font-size:11px; }
+  .live-view { max-width:1600px; margin:auto; display:grid; gap:16px; }
+  .live-overview { display:grid; grid-template-columns:minmax(0,1.3fr) minmax(260px,.7fr); gap:16px; }
+  .live-card { padding:20px; }
+  .live-label { color:var(--fx-muted); font-size:11px; text-transform:uppercase; letter-spacing:.1em; }
+  .live-title { margin:8px 0 0; font-size:clamp(22px,3vw,34px); letter-spacing:-.04em; }
+  .live-state { display:flex; align-items:center; gap:8px; margin-top:12px; color:var(--fx-muted); font-size:13px; }
+  .live-sequence-list { display:grid; grid-template-columns:repeat(auto-fill,minmax(190px,1fr)); gap:9px; margin-top:14px; }
+  .live-sequence { text-align:left; min-height:60px; display:flex; align-items:center; gap:11px; }
+  .live-sequence .swatch { width:36px; height:36px; }
+  .live-light-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(190px,1fr)); gap:10px; }
+  .live-light { display:grid; grid-template-columns:44px minmax(0,1fr) auto; align-items:center; gap:10px; padding:12px; }
+  .live-light-color { width:44px; height:44px; border-radius:12px; border:1px solid rgba(255,255,255,.25); background:var(--primary-background-color); box-shadow:inset 0 0 0 1px rgba(0,0,0,.1); }
+  .live-light-name { min-width:0; font-size:12px; font-weight:650; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .live-light-meta { display:block; margin-top:4px; color:var(--fx-muted); font-size:10px; }
+  .live-badge { border-radius:999px; padding:5px 8px; background:color-mix(in srgb,var(--fx-good) 14%,transparent); color:var(--fx-good); font-size:10px; }
+  .live-badge.off { background:color-mix(in srgb,var(--fx-muted) 13%,transparent); color:var(--fx-muted); }
   .track-remove { padding:4px 7px; font-size:10px; }
   .inspector { padding-bottom:16px; }
   .form { padding:0 17px; display:grid; gap:14px; }
@@ -259,7 +325,7 @@ const STYLE = `
   .footer { max-width:1600px; margin:14px auto 0; display:flex; justify-content:space-between; align-items:center; color:var(--fx-muted); font-size:12px; gap:10px; }
   .loading { padding:30px; text-align:center; color:var(--fx-muted); }
   @media(max-width:1050px) { .workspace { grid-template-columns:210px minmax(0,1fr); } .right-column { grid-column:2; } }
-  @media(max-width:700px) { .page { padding:18px 12px 32px; } .topbar { align-items:flex-start; flex-direction:column; } .workspace { grid-template-columns:1fr; } .right-column { grid-column:auto; } .library { min-height:0; } .sequence-list { max-height:190px; overflow:auto; } .editor-head { align-items:flex-start; } .top-actions { width:100%; } .top-actions button { flex:1; } .transport { width:100%; } }
+  @media(max-width:700px) { .page { padding:18px 12px 32px; } .topbar { align-items:flex-start; flex-direction:column; } .workspace { grid-template-columns:1fr; } .right-column { grid-column:auto; } .library { min-height:0; } .sequence-list { max-height:190px; overflow:auto; } .editor-head { align-items:flex-start; } .top-actions { width:100%; } .top-actions button { flex:1; } .transport { width:100%; } .live-overview { grid-template-columns:1fr; } .view-tabs { width:100%; } .view-tabs button { flex:1; } }
 `;
 
 const escapeHtml = (value) =>
@@ -299,6 +365,11 @@ class HomeAssistantFxSequencer extends HTMLElement {
     this._selectedClipId = null;
     this._drag = null;
     this._mode = "off";
+    this._view = "studio";
+    this._playingSequenceId = null;
+    this._audioLiveActive = false;
+    this._liveRefreshTimer = null;
+    this._liveRefreshBusy = false;
     this._dirty = false;
     this._loading = true;
     this._busy = false;
@@ -328,6 +399,18 @@ class HomeAssistantFxSequencer extends HTMLElement {
 
   connectedCallback() {
     this._render();
+    if (this._liveRefreshTimer === null) {
+      this._liveRefreshTimer = window.setInterval(() => {
+        if (this._view === "live" && !this._loading) this._refreshLive();
+      }, 1500);
+    }
+  }
+
+  disconnectedCallback() {
+    if (this._liveRefreshTimer !== null) {
+      window.clearInterval(this._liveRefreshTimer);
+      this._liveRefreshTimer = null;
+    }
   }
 
   get _t() {
@@ -418,6 +501,8 @@ class HomeAssistantFxSequencer extends HTMLElement {
       this._pluginEffects = (data.sequence_effects || []).filter((item) => item.source !== "native");
       this._ledfxEffects = catalogResult.catalog?.ledfx_effects || [];
       this._mode = data.mode || "off";
+      this._playingSequenceId = data.playing_sequence_id || null;
+      this._audioLiveActive = Boolean(data.audio_live_active);
       if (!this._selectedId || !this._sequences.some((item) => item.id === this._selectedId)) {
         this._selectedId = this._sequences[0]?.id || null;
       }
@@ -463,6 +548,8 @@ class HomeAssistantFxSequencer extends HTMLElement {
       this._homeAssistantEffects = data.home_assistant_effects || [];
       this._pluginEffects = (data.sequence_effects || []).filter((item) => item.source !== "native");
       this._mode = data.mode || "off";
+      this._playingSequenceId = data.playing_sequence_id || null;
+      this._audioLiveActive = Boolean(data.audio_live_active);
       this._prefetchEnabled = Boolean(data.prefetch_enabled);
       if (data.prefetch_agent_id) this._selectedAgent = data.prefetch_agent_id;
       if (!this._sequences.some((item) => item.id === this._selectedId)) {
@@ -474,6 +561,135 @@ class HomeAssistantFxSequencer extends HTMLElement {
     } catch (error) {
       this._setNotice(error.message || this._t.unknownError, true);
     }
+  }
+
+  async _refreshLive() {
+    if (this._liveRefreshBusy || !this._hass) return;
+    this._liveRefreshBusy = true;
+    try {
+      const data = await this._hass.callWS({ type: `${DOMAIN}/list_sequences` });
+      this._lights = data.lights || this._lights;
+      this._mode = data.mode || "off";
+      this._playingSequenceId = data.playing_sequence_id || null;
+      this._audioLiveActive = Boolean(data.audio_live_active);
+      this._render();
+    } catch (error) {
+      this._setNotice(error.message || this._t.unknownError, true);
+    } finally {
+      this._liveRefreshBusy = false;
+    }
+  }
+
+  _renderTargetPicker(mode, selectedIds = []) {
+    const areaGroups = new Map();
+    const labelGroups = new Map();
+    for (const light of this._lights) {
+      if (light.area_id) {
+        const group = areaGroups.get(light.area_id) || { name: light.area, count: 0 };
+        group.count += 1;
+        areaGroups.set(light.area_id, group);
+      }
+      for (const labelId of light.label_ids || []) {
+        const labelIndex = (light.label_ids || []).indexOf(labelId);
+        const group = labelGroups.get(labelId) || {
+          name: (light.labels || [])[labelIndex] || labelId,
+          count: 0,
+        };
+        group.count += 1;
+        labelGroups.set(labelId, group);
+      }
+    }
+    const groupButtons = [
+      ...[...areaGroups].map(([id, group]) => ({ type: "area", id, ...group })),
+      ...[...labelGroups].map(([id, group]) => ({ type: "label", id, ...group })),
+    ].map((group) => `
+      <button type="button" class="target-group-button" data-action="select-target-group"
+        data-picker-mode="${mode}" data-group-type="${group.type}" data-group-id="${escapeHtml(group.id)}">
+        ${escapeHtml(group.name || group.id)}<small>${group.count}</small>
+      </button>`).join("");
+    const choices = this._lights.map((light) => {
+      const location = [
+        light.area,
+        ...(light.labels || []),
+      ].filter(Boolean).join(" · ");
+      const searchText = [
+        light.name,
+        light.entity_id,
+        location,
+      ].join(" ").toLowerCase();
+      return `<label class="target-choice" data-search="${escapeHtml(searchText)}">
+        <input type="checkbox" data-target-entity value="${escapeHtml(light.entity_id)}"
+          ${selectedIds.includes(light.entity_id) ? "checked" : ""}>
+        <span><strong>${escapeHtml(light.name)}</strong>
+          <small>${escapeHtml(location || light.entity_id)}</small>
+        </span>
+      </label>`;
+    }).join("");
+    return `<div class="target-picker" data-target-picker="${mode}">
+      <input type="search" data-target-filter placeholder="${this._t.targetSearch}">
+      ${groupButtons ? `<div class="target-group-list">${groupButtons}</div>` : ""}
+      <p class="target-picker-hint">${this._t.targetHint}</p>
+      <div class="target-choices">${choices}</div>
+    </div>`;
+  }
+
+  _renderLiveView(t) {
+    const activeSequence = this._sequences.find(
+      (item) => item.id === this._playingSequenceId,
+    );
+    const isActive = Boolean(
+      this._audioLiveActive || activeSequence || this._mode === "live",
+    );
+    const activeTitle = this._audioLiveActive
+      ? t.liveAudio
+      : activeSequence?.name || (this._mode === "live" ? t.liveMode : t.noActiveSequence);
+    const lights = this._lights.map((light) => {
+      const isOn = light.state === "on";
+      const color = isOn && Array.isArray(light.rgb_color)
+        ? rgbHex(light.rgb_color)
+        : "var(--primary-background-color)";
+      const brightness = Math.round((Number(light.brightness) || 0) * 100 / 255);
+      return `<article class="card live-light">
+        <span class="live-light-color" style="background:${color}"></span>
+        <span><span class="live-light-name">${escapeHtml(light.name)}</span>
+          <small class="live-light-meta">${escapeHtml(light.area || light.entity_id)} · ${t.brightnessLabel} ${brightness}%</small>
+        </span>
+        <span class="live-badge ${isOn ? "" : "off"}">${isOn ? t.lightOn : t.lightOff}</span>
+      </article>`;
+    }).join("");
+    const sequences = this._sequences.map((sequence) => {
+      const clip = sequence.tracks?.[0]?.clips?.[0] || sequence.steps?.[0];
+      return `<button class="live-sequence" data-action="play-listed"
+        data-id="${escapeHtml(sequence.id)}" ${this._busy ? "disabled" : ""}>
+        <span class="swatch" style="background:${rgbHex(clip?.color)}"></span>
+        <span class="seq-copy"><span class="seq-name">${escapeHtml(sequence.name)}</span>
+          <span class="seq-meta">${sequence.tracks?.length || 1} ${t.track.toLowerCase()}</span></span>
+      </button>`;
+    }).join("");
+    return `<section class="live-view">
+      <div class="live-overview">
+        <article class="card live-card">
+          <span class="live-label">${t.onAir}</span>
+          <h2 class="live-title">${escapeHtml(activeTitle)}</h2>
+          <span class="live-state"><i class="dot" style="background:${isActive ? "var(--fx-good)" : "var(--fx-muted)"}"></i>
+            ${escapeHtml(this._mode.toUpperCase())}${this._audioLiveActive ? ` · ${t.liveAudio}` : ""}
+          </span>
+        </article>
+        <article class="card live-card">
+          <span class="live-label">${t.currentSequence}</span>
+          <h2 class="live-title">${escapeHtml(activeSequence?.name || t.noActiveSequence)}</h2>
+          <span class="live-state">${this._lights.length} ${t.liveLights.toLowerCase()}</span>
+        </article>
+      </div>
+      <article class="card live-card">
+        <div class="card-head"><h2>${t.liveLights}</h2></div>
+        <div class="live-light-grid">${lights || `<div class="empty">${t.noLights}</div>`}</div>
+      </article>
+      <article class="card live-card">
+        <div class="card-head"><h2>${t.launchSequence}</h2></div>
+        <div class="live-sequence-list">${sequences || `<div class="empty">${t.empty}</div>`}</div>
+      </article>
+    </section>`;
   }
 
   _render() {
@@ -562,7 +778,7 @@ class HomeAssistantFxSequencer extends HTMLElement {
       `<option value="${escapeHtml(item.id)}" ${clip?.effect === item.id ? "selected" : ""}>${escapeHtml(item.name)}</option>`
     ).join("");
     const pluginEffectOptions = this._pluginEffects.map((item) =>
-      `<option value="${escapeHtml(item.id)}" ${clip?.plugin_id === item.id ? "selected" : ""}>${escapeHtml(item.source)} · ${escapeHtml(item.label)}</option>`
+      `<option value="${escapeHtml(item.id)}" ${clip?.plugin_id === item.id ? "selected" : ""}>${escapeHtml(item.label_fr && this._t === TEXT.fr ? item.label_fr : item.label)}</option>`
     ).join("");
     const homeAssistantEffectOptions = this._homeAssistantEffects.map((effect) =>
       `<option value="${escapeHtml(effect)}" ${clip?.effect === effect ? "selected" : ""}>${escapeHtml(effect)}</option>`
@@ -587,16 +803,29 @@ class HomeAssistantFxSequencer extends HTMLElement {
         : clipKind === "plugin"
           ? `<label class="field">${t.effect}<select data-clip-field="plugin_id">${pluginEffectOptions}</select></label>`
           : "";
-    const pluginOptionsEditor = clipKind === "plugin" || clipKind === "ledfx"
-      ? `<label class="field">${clipKind === "ledfx" ? t.ledfxOptions : t.pluginOptions}<textarea data-clip-field="options">${escapeHtml(JSON.stringify(clip.options || {}, null, 2))}</textarea></label>`
-      : "";
     const selectedPlugin = this._pluginEffects.find((item) => item.id === clip?.plugin_id);
-    const lightOptions = this._lights.map((light) =>
-      `<option value="${escapeHtml(light.entity_id)}">${escapeHtml(light.name)}</option>`
-    ).join("");
-    const clipLightOptions = this._lights.map((light) =>
-      `<option value="${escapeHtml(light.entity_id)}" ${track?.entity_ids.includes(light.entity_id) ? "selected" : ""}>${escapeHtml(light.name)}</option>`
-    ).join("");
+    const pluginOptionsEditor = clipKind === "plugin" && selectedPlugin?.options?.length
+      ? selectedPlugin.options.map((field) => {
+        const label = this._t === TEXT.fr ? field.label_fr || field.label : field.label;
+        const value = clip.options?.[field.id] ?? field.default;
+        if (field.type === "color") {
+          return `<label class="field">${escapeHtml(label)}
+            <span class="color-field"><input type="color" data-plugin-option="${escapeHtml(field.id)}" value="${escapeHtml(value)}"><span class="color-value">${escapeHtml(String(value).toUpperCase())}</span></span>
+          </label>`;
+        }
+        return `<label class="field">
+          <span class="range-label"><span>${escapeHtml(label)}</span><span data-plugin-option-value="${escapeHtml(field.id)}">${Number(value).toFixed(1)}</span></span>
+          <input type="range" data-plugin-option="${escapeHtml(field.id)}" min="${field.min}" max="${field.max}" step="${field.step}" value="${Number(value)}">
+        </label>`;
+      }).join("")
+      : clipKind === "plugin" || clipKind === "ledfx"
+        ? `<label class="field">${clipKind === "ledfx" ? t.ledfxOptions : t.pluginOptions}<textarea data-clip-field="options">${escapeHtml(JSON.stringify(clip.options || {}, null, 2))}</textarea></label>`
+        : "";
+    const newTargetPicker = this._renderTargetPicker("new");
+    const trackTargetPicker = this._renderTargetPicker(
+      "track",
+      track?.entity_ids || [],
+    );
 
     this.shadowRoot.innerHTML = `
       <style>${STYLE}</style>
@@ -607,6 +836,10 @@ class HomeAssistantFxSequencer extends HTMLElement {
             <p class="subtitle">${t.subtitle}</p>
           </div>
           <div class="top-actions">
+            <div class="view-tabs" aria-label="${t.title}">
+              <button data-action="view" data-view="studio" aria-pressed="${this._view === "studio"}">${t.studioView}</button>
+              <button data-action="view" data-view="live" aria-pressed="${this._view === "live"}">${t.liveView}</button>
+            </div>
             <span class="status"><span class="dot"></span>${t.status}: ${escapeHtml(this._mode.toUpperCase())}${this._dirty ? ` · ${t.unsaved}` : ""}</span>
             <div class="transport" aria-label="${t.status}">
               ${["auto", "live", "off"].map((mode) => `<button class="mode-button" data-action="mode" data-mode="${mode}" aria-pressed="${this._mode === mode}">${t[mode]}</button>`).join("")}
@@ -617,7 +850,7 @@ class HomeAssistantFxSequencer extends HTMLElement {
           </div>
         </header>
         ${this._notice ? `<div class="notice ${this._noticeError ? "error" : ""}" role="status">${escapeHtml(this._notice)}</div>` : ""}
-        ${this._loading ? `<div class="card loading">${t.loading}</div>` : `
+        ${this._loading ? `<div class="card loading">${t.loading}</div>` : this._view === "live" ? this._renderLiveView(t) : `
           <section class="workspace">
             <aside class="card library">
               <div class="card-head"><h2>${t.library}</h2><button class="icon" data-action="new-sequence" title="${t.newSequence}" aria-label="${t.newSequence}">＋</button></div>
@@ -642,13 +875,13 @@ class HomeAssistantFxSequencer extends HTMLElement {
                     <span>${t.total}: ${total.toFixed(2)}${t.seconds}</span>
                     <span class="timeline-legend"><i class="transition-swatch"></i>${t.transitionLegend}</span>
                     <button data-action="add-clip" ${!tracks.length || tracks.reduce((sum, item) => sum + item.clips.length, 0) >= 512 || track?.clips.length >= 256 ? "disabled" : ""}>${t.addStep}</button>
-                    <button data-action="add-track" ${this._lights.length && tracks.length < 64 ? "" : "disabled"}>${t.addTrack}</button>
                   </div>
                   <div class="timeline-scroll">
                     <div class="track-tools">
-                      <label class="field">${t.groupLights}
-                        <select data-new-track-targets multiple size="2" ${this._lights.length ? "" : "disabled"}>${lightOptions}</select>
-                      </label>
+                      <div class="field"><span>${t.groupLights}</span>
+                        ${newTargetPicker}
+                      </div>
+                      <button data-action="add-track" ${this._lights.length && tracks.length < 64 ? "" : "disabled"}>${t.addTrack}</button>
                     </div>
                     <div class="ruler" style="width:${canvasWidth}px">${ruler}</div>
                     <div class="track-lanes">${lanes || `<div class="empty">${t.noLights}</div>`}</div>
@@ -664,9 +897,9 @@ class HomeAssistantFxSequencer extends HTMLElement {
                     <label class="field">${t.groupName}
                       <input type="text" data-track-name value="${escapeHtml(track.name)}" maxlength="80">
                     </label>
-                    <label class="field">${t.groupLights}
-                      <select data-track-entities multiple size="3">${clipLightOptions}</select>
-                    </label>
+                    <div class="field"><span>${t.groupLights}</span>
+                      ${trackTargetPicker}
+                    </div>
                     <button data-action="apply-track-targets">${t.groupLights}</button>
                     <label class="field">${t.start}
                       <input type="number" data-clip-field="start" min="0" max="3600" step="0.1" value="${Number(clip.start)}">
@@ -742,8 +975,22 @@ class HomeAssistantFxSequencer extends HTMLElement {
   }
 
   _onInput(event) {
+    if (event.target.matches("[data-target-filter]")) {
+      const query = event.target.value.trim().toLowerCase();
+      const picker = event.target.closest("[data-target-picker]");
+      for (const choice of picker?.querySelectorAll(".target-choice") || []) {
+        choice.hidden = !choice.dataset.search.includes(query);
+      }
+      return;
+    }
     if (event.target.matches("[data-ai-prompt]")) {
       this._prompt = event.target.value;
+      return;
+    }
+    if (event.target.matches("[data-plugin-option]")) {
+      const value = [...this.shadowRoot.querySelectorAll("[data-plugin-option-value]")]
+        .find((item) => item.dataset.pluginOptionValue === event.target.dataset.pluginOption);
+      if (value) value.textContent = Number(event.target.value).toFixed(1);
       return;
     }
     if (event.target.matches("[data-clip-field='brightness']")) {
@@ -783,8 +1030,20 @@ class HomeAssistantFxSequencer extends HTMLElement {
       if (!this._selectedTrack) return;
       this._selectedTrack.name = target.value.trim() || this._selectedTrack.name;
       this._changed();
-    } else if (target.matches("[data-track-entities]")) {
+    } else if (target.matches("[data-target-entity]")) {
       return;
+    } else if (target.dataset.pluginOption) {
+      const clip = this._selectedClip;
+      if (!clip) return;
+      const field = this._pluginEffects
+        .find((item) => item.id === clip.plugin_id)?.options
+        ?.find((item) => item.id === target.dataset.pluginOption);
+      if (!field) return;
+      clip.options ||= {};
+      clip.options[field.id] = field.type === "number"
+        ? Number(target.value)
+        : target.value;
+      this._changed();
     } else if (target.dataset.clipField) {
       const clip = this._selectedClip;
       if (!clip) return;
@@ -831,11 +1090,13 @@ class HomeAssistantFxSequencer extends HTMLElement {
           delete clip.sync_to_music;
           delete clip.transition;
         } else {
-          clip.plugin_id = this._pluginEffects[0].id;
+          const plugin = this._pluginEffects[0];
+          clip.plugin_id = plugin.id;
           delete clip.effect;
           clip.color ||= [255, 255, 255];
-          clip.options ||= {};
-          const plugin = this._pluginEffects[0];
+          clip.options = Object.fromEntries(
+            (plugin.options || []).map((field) => [field.id, field.default]),
+          );
           if (!plugin.supports_music_sync) delete clip.sync_to_music;
         }
       } else if (target.dataset.clipField === "effect") {
@@ -843,6 +1104,9 @@ class HomeAssistantFxSequencer extends HTMLElement {
       } else if (target.dataset.clipField === "plugin_id") {
         clip.plugin_id = target.value;
         const plugin = this._pluginEffects.find((item) => item.id === target.value);
+        clip.options = Object.fromEntries(
+          (plugin?.options || []).map((field) => [field.id, field.default]),
+        );
         if (plugin && !plugin.supports_music_sync) delete clip.sync_to_music;
       } else if (target.dataset.clipField === "options") {
         let options;
@@ -901,7 +1165,15 @@ class HomeAssistantFxSequencer extends HTMLElement {
     if (!button || button.disabled) return;
     const action = button.dataset.action;
     try {
-      if (action === "new-sequence") this._newSequence();
+      if (action === "view") {
+        this._view = button.dataset.view;
+        this._render();
+        if (this._view === "live") await this._refreshLive();
+      } else if (action === "select-target-group") {
+        this._selectTargetGroup(button);
+      } else if (action === "play-listed") {
+        await this._playSequence(button.dataset.id);
+      } else if (action === "new-sequence") this._newSequence();
       else if (action === "select-sequence") this._selectSequence(button.dataset.id);
       else if (action === "add-track") this._addTrack();
       else if (action === "remove-track") this._removeTrack(button.dataset.trackId);
@@ -924,6 +1196,27 @@ class HomeAssistantFxSequencer extends HTMLElement {
     }
   }
 
+  _selectTargetGroup(button) {
+    const picker = this.shadowRoot.querySelector(
+      `[data-target-picker="${button.dataset.pickerMode}"]`,
+    );
+    if (!picker) return;
+    const entityIds = this._lights
+      .filter((light) => button.dataset.groupType === "area"
+        ? light.area_id === button.dataset.groupId
+        : (light.label_ids || []).includes(button.dataset.groupId))
+      .map((light) => light.entity_id);
+    if (!entityIds.length) return;
+    const selected = new Set(
+      [...picker.querySelectorAll("[data-target-entity]:checked")]
+        .map((input) => input.value),
+    );
+    const removeGroup = entityIds.every((entityId) => selected.has(entityId));
+    for (const input of picker.querySelectorAll("[data-target-entity]")) {
+      if (entityIds.includes(input.value)) input.checked = !removeGroup;
+    }
+  }
+
   _newSequence() {
     if (this._dirty && !window.confirm("Discard unsaved changes?")) return;
     if (!this._lights.length) {
@@ -937,18 +1230,10 @@ class HomeAssistantFxSequencer extends HTMLElement {
       id,
       name: this._t.newSequence,
       repeat: true,
-      tracks: (this._lights.length <= 64
-        ? this._lights.map((light, index) => ({
-          id: `track_${index + 1}`,
-          name: light.name,
-          entity_ids: [light.entity_id],
-        }))
-        : [{
-          id: "track_all",
-          name: this._t.allLights,
-          entity_ids: this._lights.map((light) => light.entity_id),
-        }]).map((track) => ({
-        ...track,
+      tracks: [{
+        id: "track_all",
+        name: this._t.allLights,
+        entity_ids: this._lights.map((light) => light.entity_id),
         clips: [{
           id: createId("clip"),
           start: 0,
@@ -957,7 +1242,7 @@ class HomeAssistantFxSequencer extends HTMLElement {
           color: [130, 90, 255],
           brightness: 180,
         }],
-      })),
+      }],
     };
     this._sequences.unshift(sequence);
     this._selectedId = sequence.id;
@@ -998,20 +1283,26 @@ class HomeAssistantFxSequencer extends HTMLElement {
 
   _addTrack() {
     const sequence = this._sequence;
-    const selector = this.shadowRoot.querySelector("[data-new-track-targets]");
     if (!sequence || !this._lights.length) return;
     if (sequence.tracks.length >= 64) {
       this._setNotice(this._t.maxTracks, true);
       return;
     }
-    const selected = [...(selector?.selectedOptions || [])].map((option) => option.value);
-    const entityIds = selected.length ? selected : [this._lights[0].entity_id];
+    const picker = this.shadowRoot.querySelector('[data-target-picker="new"]');
+    const selected = [...(picker?.querySelectorAll("[data-target-entity]:checked") || [])]
+      .map((input) => input.value);
+    const entityIds = selected.length
+      ? selected
+      : this._lights.map((light) => light.entity_id);
+    const name = entityIds.length === this._lights.length
+      ? this._t.allLights
+      : entityIds.map((entityId) =>
+        this._lights.find((light) => light.entity_id === entityId)?.name || entityId
+      ).join(" + ");
     const id = createId("track");
     const track = {
       id,
-      name: entityIds.map((entityId) =>
-        this._lights.find((light) => light.entity_id === entityId)?.name || entityId
-      ).join(" + "),
+      name,
       entity_ids: entityIds,
       clips: [{
         id: createId("clip"),
@@ -1095,8 +1386,9 @@ class HomeAssistantFxSequencer extends HTMLElement {
 
   _applyTrackTargets() {
     const track = this._selectedTrack;
-    const selector = this.shadowRoot.querySelector("[data-track-entities]");
-    const entityIds = [...(selector?.selectedOptions || [])].map((option) => option.value);
+    const picker = this.shadowRoot.querySelector('[data-target-picker="track"]');
+    const entityIds = [...(picker?.querySelectorAll("[data-target-entity]:checked") || [])]
+      .map((input) => input.value);
     if (!track || !entityIds.length) {
       this._setNotice(this._t.noLights, true);
       return;
@@ -1202,7 +1494,16 @@ class HomeAssistantFxSequencer extends HTMLElement {
   async _play() {
     const sequence = this._sequence;
     if (!sequence) return;
-    await this._hass.callService(DOMAIN, "play_sequence", { sequence_id: sequence.id });
+    await this._playSequence(sequence.id);
+  }
+
+  async _playSequence(sequenceId) {
+    const sequence = this._sequences.find((item) => item.id === sequenceId);
+    if (!sequence) return;
+    await this._hass.callService(DOMAIN, "play_sequence", {
+      sequence_id: sequenceId,
+    });
+    this._playingSequenceId = sequenceId;
     await this._refresh();
   }
 

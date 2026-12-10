@@ -20,6 +20,15 @@ The project is distributed under GPL-3.0-only; see `LICENSE`.
   and explicit on/off states. Save sequences to the library, reopen them later,
   and continue editing. Existing step-based sequences are displayed as per-light
   tracks and remain compatible.
+- Pick lights in a searchable, Home Assistant-style list grouped by their
+  registry area and labels; select or deselect a whole group when creating or
+  editing a track.
+- Use the Live view to monitor light colors, on/off states, and brightness,
+  see the active sequence or audio-reactive output, and start a saved sequence.
+- Use the bundled `multi_gradient` and `multi_wave` sequence effects for
+  coordinated per-light colors. Their editable options are declared in
+  `sequence_effects/effects.yaml`; lights follow the order assigned to the
+  track.
 - Add native `Breathe` and `Rainbow` effect steps, choose a light effect
   exposed by the selected Home Assistant light (including WLED effects exposed
   by the Home Assistant WLED integration), or use a catalogued LedFx effect when
@@ -251,9 +260,12 @@ Timeline effects implement `SequenceEffectBridge` and register through
 Output bridges translate frames, target lights, and transition times to Home
 Assistant services or another output.
 The bundled plugins provide native `breathe` and `rainbow` effects plus a Home
-Assistant effect bridge. A custom source can register another plugin without
-changing the sequencer or sequence player. Device effects are discovered from
-`effect_list` and offered for the lights that support them. WLED
+Assistant effect bridge, and YAML-catalogued `multi_gradient` and `multi_wave`
+effects rendered by the generic multi-light plugin. The YAML catalog declares
+their names and bounded color, speed, and music-sync options; rendering
+algorithms remain in Python. A custom source can register another plugin
+without changing the sequencer or sequence player. Device effects are
+discovered from `effect_list` and offered for lights that support them. WLED
 effects exposed through the Home Assistant WLED entity use this same bridge;
 direct WLED UDP sequences use rendered RGB frames.
 LedFx effects are refreshed from the configured server when the sequencer

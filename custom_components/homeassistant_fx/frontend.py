@@ -8,6 +8,12 @@ from typing import Any
 from homeassistant.components import frontend, websocket_api
 from homeassistant.components.http import StaticPathConfig
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers import (
+    area_registry,
+    device_registry,
+    entity_registry,
+    label_registry,
+)
 
 from .const import DOMAIN
 from .core import NATIVE_SEQUENCE_EFFECTS, sequence_effect_catalog
@@ -71,13 +77,43 @@ def websocket_list_sequences(
         return
 
     controller = next(iter(controllers.values()))
+    areas = area_registry.async_get(hass).areas
+    devices = device_registry.async_get(hass).devices
+    entities = entity_registry.async_get(hass).entities
+    labels = label_registry.async_get(hass).labels
     lights = []
     for entity_id in controller.light_entities:
         state = hass.states.get(entity_id)
+        registry_entry = entities.get(entity_id)
+        device = (
+            devices.get(registry_entry.device_id)
+            if registry_entry is not None and registry_entry.device_id
+            else None
+        )
+        area_id = (
+            registry_entry.area_id
+            if registry_entry is not None and registry_entry.area_id
+            else getattr(device, "area_id", None)
+        )
+        label_ids = set(registry_entry.labels) if registry_entry is not None else set()
+        label_ids.update(getattr(device, "labels", ()))
+        label_ids = sorted(label_id for label_id in label_ids if label_id in labels)
+        attributes = state.attributes if state is not None else {}
+        rgb_color = attributes.get("rgb_color")
         lights.append(
             {
                 "entity_id": entity_id,
                 "name": state.name if state is not None else entity_id,
+                "state": state.state if state is not None else "unavailable",
+                "brightness": attributes.get("brightness", 0),
+                "rgb_color": list(rgb_color)
+                if isinstance(rgb_color, (list, tuple))
+                and len(rgb_color) == 3
+                else None,
+                "area_id": area_id,
+                "area": areas[area_id].name if area_id in areas else None,
+                "label_ids": label_ids,
+                "labels": [labels[label_id].name for label_id in label_ids],
                 "effects": list(
                     controller.available_home_assistant_effects_by_entity.get(
                         entity_id, ()

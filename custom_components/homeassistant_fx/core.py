@@ -8,6 +8,7 @@ import asyncio
 import logging
 from collections.abc import Awaitable, Callable, Collection, Mapping
 from dataclasses import dataclass, replace
+from math import isfinite
 from typing import Any, Generic, Protocol, TypeVar
 
 _LOGGER = logging.getLogger(__name__)
@@ -197,11 +198,64 @@ def sequence_effect_catalog() -> list[dict[str, Any]]:
             {
                 "id": effect_id,
                 "label": plugin.label,
+                "label_fr": getattr(plugin, "label_fr", plugin.label),
                 "source": plugin.source,
                 "supports_music_sync": plugin.supports_music_sync,
+                "options": list(getattr(plugin, "option_schema", ())),
             }
         )
     return catalog
+
+
+def _validate_plugin_options(
+    plugin_id: str,
+    plugin: SequenceEffectBridge,
+    options: Mapping[str, Any],
+    step_index: int,
+) -> dict[str, Any]:
+    """Validate declarative plugin options while preserving custom plugin data."""
+    schema = getattr(plugin, "option_schema", ())
+    if not schema:
+        return dict(options)
+
+    normalized: dict[str, Any] = {}
+    allowed_ids = set()
+    for field in schema:
+        option_id = field["id"]
+        allowed_ids.add(option_id)
+        value = options.get(option_id, field["default"])
+        if field["type"] == "color":
+            color = value[1:] if isinstance(value, str) and value.startswith("#") else value
+            if (
+                not isinstance(color, str)
+                or len(color) != 6
+                or any(channel not in "0123456789abcdefABCDEF" for channel in color)
+            ):
+                raise ValueError(
+                    f"Step {step_index} plugin {plugin_id!r} option "
+                    f"{option_id!r} must be a six-digit hex color"
+                )
+            normalized[option_id] = f"#{color.lower()}"
+        else:
+            if (
+                isinstance(value, bool)
+                or not isinstance(value, (int, float))
+                or not isfinite(value)
+                or not field["min"] <= value <= field["max"]
+            ):
+                raise ValueError(
+                    f"Step {step_index} plugin {plugin_id!r} option "
+                    f"{option_id!r} must be between {field['min']} and {field['max']}"
+                )
+            normalized[option_id] = float(value)
+
+    unknown_ids = set(options) - allowed_ids
+    if unknown_ids:
+        raise ValueError(
+            f"Step {step_index} plugin {plugin_id!r} has unknown options: "
+            f"{', '.join(sorted(unknown_ids))}"
+        )
+    return normalized
 
 
 def validate_sequence(
@@ -325,6 +379,9 @@ def validate_sequence(
             if not isinstance(options, Mapping):
                 raise ValueError(f"Step {index} plugin options must be an object")
             normalized_step.update(kind=kind, plugin_id=plugin_id)
+            normalized_options = _validate_plugin_options(
+                plugin_id, plugin, options, index
+            )
             color = step.get("color", [255, 255, 255])
             if (
                 not isinstance(color, (list, tuple))
@@ -338,8 +395,8 @@ def validate_sequence(
                     f"Step {index} color must contain three integers from 0 to 255"
                 )
             normalized_step["color"] = list(color)
-            if options:
-                normalized_step["options"] = dict(options)
+            if normalized_options:
+                normalized_step["options"] = normalized_options
         elif kind == "ledfx":
             if transition is not None:
                 raise ValueError(
@@ -665,7 +722,11 @@ class SequencePlayer:
                 elapsed = loop.time() - started
 
             for entity_id in entity_ids:
-                clip = _timeline_clip_for_entity(tracks, entity_id, elapsed)
+                selected = _timeline_track_clip_for_entity(
+                    tracks, entity_id, elapsed
+                )
+                track = selected[0] if selected is not None else None
+                clip = selected[1] if selected is not None else None
                 clip_kind = clip.get("kind", "color") if clip is not None else None
                 if clip is None or clip_kind == "off":
                     frame = LightFrame(
@@ -684,9 +745,17 @@ class SequencePlayer:
                     active_clips[entity_id] = id(clip) if clip is not None else None
                 else:
                     is_new_clip = active_clips.get(entity_id) != id(clip)
+                    render_step = dict(clip)
+                    if track is not None:
+                        render_step["_target_entity_ids"] = tuple(
+                            track["entity_ids"]
+                        )
+                        render_step["_target_index"] = track["entity_ids"].index(
+                            entity_id
+                        )
                     frame = replace(
                         self._frame_for_step(
-                            clip,
+                            render_step,
                             self._audio_features,
                             elapsed - clip["start"],
                             bool(clip.get("sync_to_music")),
@@ -835,6 +904,13 @@ def _scale_frame_with_audio(
 def _timeline_clip_for_entity(
     tracks: list[Mapping[str, Any]], entity_id: str, elapsed: float
 ) -> Mapping[str, Any] | None:
+    selected = _timeline_track_clip_for_entity(tracks, entity_id, elapsed)
+    return selected[1] if selected is not None else None
+
+
+def _timeline_track_clip_for_entity(
+    tracks: list[Mapping[str, Any]], entity_id: str, elapsed: float
+) -> tuple[Mapping[str, Any], Mapping[str, Any]] | None:
     candidates = []
     for track_index, track in enumerate(tracks):
         if entity_id not in track["entity_ids"]:
@@ -847,5 +923,8 @@ def _timeline_clip_for_entity(
                     track_index,
                     clip_index,
                 )
-                candidates.append((priority, clip))
-    return max(candidates, key=lambda item: item[0])[1] if candidates else None
+                candidates.append((priority, track, clip))
+    if not candidates:
+        return None
+    _, track, clip = max(candidates, key=lambda item: item[0])
+    return track, clip

@@ -432,12 +432,113 @@ class PluginTests(unittest.TestCase):
             {
                 "id": "test_bridge_pulse",
                 "label": "Test pulse",
+                "label_fr": "Test pulse",
                 "source": "test_bridge",
                 "supports_music_sync": True,
+                "options": [],
             },
             sequence_effect_catalog(),
         )
         self.assertEqual(frame, LightFrame((1, 2, 3), 60))
+
+    def test_yaml_multi_light_gradient_renders_by_target_order(self):
+        sequence = validate_sequence(
+            {
+                "id": "gradient_test",
+                "name": "Gradient test",
+                "repeat": False,
+                "tracks": [
+                    {
+                        "id": "room",
+                        "name": "Room",
+                        "entity_ids": ["light.one", "light.two", "light.three"],
+                        "clips": [
+                            {
+                                "id": "gradient",
+                                "start": 0,
+                                "duration": 2,
+                                "kind": "plugin",
+                                "plugin_id": "multi_gradient",
+                                "color": [0, 0, 0],
+                                "brightness": 200,
+                            }
+                        ],
+                    }
+                ],
+            },
+            allowed_entity_ids=["light.one", "light.two", "light.three"],
+        )
+        clip = sequence["tracks"][0]["clips"][0]
+        effect = SEQUENCE_EFFECTS.create("multi_gradient")
+        first = effect.render(
+            {**clip, "_target_entity_ids": ("light.one", "light.two", "light.three"), "_target_index": 0},
+            0,
+        )
+        last = effect.render(
+            {**clip, "_target_entity_ids": ("light.one", "light.two", "light.three"), "_target_index": 2},
+            0,
+        )
+
+        self.assertEqual(clip["options"]["end_color"], "#35d7c5")
+        self.assertEqual(first.color, (0, 0, 0))
+        self.assertEqual(last.color, (53, 215, 197))
+
+    def test_yaml_multi_light_wave_validates_options_and_varies_by_position(self):
+        raw = {
+            "id": "wave_test",
+            "name": "Wave test",
+            "repeat": False,
+            "tracks": [
+                {
+                    "id": "room",
+                    "name": "Room",
+                    "entity_ids": ["light.one", "light.two"],
+                    "clips": [
+                        {
+                            "id": "wave",
+                            "start": 0,
+                            "duration": 2,
+                            "kind": "plugin",
+                            "plugin_id": "multi_wave",
+                            "color": [255, 0, 0],
+                            "brightness": 200,
+                        }
+                    ],
+                }
+            ],
+        }
+        sequence = validate_sequence(
+            raw, allowed_entity_ids=["light.one", "light.two"]
+        )
+        clip = sequence["tracks"][0]["clips"][0]
+        effect = SEQUENCE_EFFECTS.create("multi_wave")
+        first = effect.render(
+            {**clip, "_target_entity_ids": ("light.one", "light.two"), "_target_index": 0},
+            0,
+        )
+        second = effect.render(
+            {**clip, "_target_entity_ids": ("light.one", "light.two"), "_target_index": 1},
+            0,
+        )
+
+        self.assertEqual(clip["options"]["speed"], 1.0)
+        self.assertNotEqual(first.color, second.color)
+        invalid = {
+            **raw,
+            "tracks": [
+                {
+                    **raw["tracks"][0],
+                    "clips": [
+                        {
+                            **raw["tracks"][0]["clips"][0],
+                            "options": {"speed": 10},
+                        }
+                    ],
+                }
+            ],
+        }
+        with self.assertRaisesRegex(ValueError, "speed"):
+            validate_sequence(invalid, allowed_entity_ids=["light.one", "light.two"])
 
     def test_native_sequence_effect_sync_scales_brightness_with_audio(self):
         player = SequencePlayer(AsyncMock())
@@ -697,6 +798,56 @@ class SequencePlayerTests(unittest.IsolatedAsyncioTestCase):
         await audio_input.async_stop()
 
         self.assertEqual(received, [frame])
+
+
+class MultiLightTimelineTests(unittest.IsolatedAsyncioTestCase):
+    async def test_yaml_gradient_emits_different_colors_per_target_light(self):
+        frames = []
+
+        async def write_frame(frame):
+            frames.append(frame)
+
+        sequence = {
+            "id": "gradient_timeline",
+            "name": "Gradient timeline",
+            "repeat": False,
+            "tracks": [
+                {
+                    "id": "room",
+                    "name": "Room",
+                    "entity_ids": ["light.one", "light.two", "light.three"],
+                    "clips": [
+                        {
+                            "id": "gradient",
+                            "start": 0,
+                            "duration": 0.3,
+                            "kind": "plugin",
+                            "plugin_id": "multi_gradient",
+                            "color": [0, 0, 0],
+                            "brightness": 200,
+                        }
+                    ],
+                }
+            ],
+        }
+        player = SequencePlayer(write_frame)
+        await player.play(
+            sequence,
+            allowed_entity_ids=["light.one", "light.two", "light.three"],
+        )
+        await player._task
+
+        colors_by_light = {
+            frame.entity_ids[0]: frame.color
+            for frame in frames
+            if frame.is_on and frame.entity_ids
+        }
+        self.assertEqual(colors_by_light["light.one"], (0, 0, 0))
+        self.assertEqual(colors_by_light["light.three"], (53, 215, 197))
+        self.assertNotEqual(
+            colors_by_light["light.one"],
+            colors_by_light["light.two"],
+        )
 
 
 class AutomaticAudioFrameTests(unittest.IsolatedAsyncioTestCase):
