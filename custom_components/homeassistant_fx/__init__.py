@@ -280,6 +280,10 @@ class HomeAssistantFX:
             self.available_home_assistant_effects_by_entity,
         )
 
+    def refresh_light_entities(self) -> None:
+        """Refresh the shared target list as Home Assistant lights change."""
+        self.light_entities[:] = sorted(self.hass.states.async_entity_ids("light"))
+
     @property
     def available_home_assistant_effects(self) -> tuple[str, ...]:
         """Return HA light effects supported by at least one available light."""

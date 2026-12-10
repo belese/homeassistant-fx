@@ -18,6 +18,7 @@ const TEXT = {
     addTrack: "Add rack",
     track: "Track",
     groupLights: "Track lights",
+    refreshLights: "Refresh lights",
     studioView: "Studio",
     liveView: "Live view",
     targetSearch: "Search lights",
@@ -38,6 +39,8 @@ const TEXT = {
     transitionLegend: "Striped area = transition",
     removeTrack: "Remove track",
     inspector: "Clip inspector",
+    closeInspector: "Close clip settings",
+    openInspector: "Clip settings",
     chooseStep: "Select a timeline clip to edit it",
     duration: "Duration (seconds)",
     transition: "Transition (seconds)",
@@ -61,6 +64,8 @@ const TEXT = {
     ledfxCatalogError: "Could not refresh the LedFx effect catalog",
     effect: "Effect",
     syncToMusic: "Sync to music",
+    waitingForTempo: "Waiting for bass beats to estimate tempo",
+    detectedTempo: "Detected tempo",
     noSupportedEffects: "No effects are available for the selected lights",
     moveLeft: "Move earlier",
     moveRight: "Move later",
@@ -119,6 +124,7 @@ const TEXT = {
     addTrack: "Ajouter un rack",
     track: "Piste",
     groupLights: "Lumières de la piste",
+    refreshLights: "Actualiser les lumières",
     studioView: "Éditeur",
     liveView: "Vue en direct",
     targetSearch: "Rechercher des lumières",
@@ -139,6 +145,8 @@ const TEXT = {
     transitionLegend: "Zone hachurée = transition",
     removeTrack: "Supprimer la piste",
     inspector: "Édition du clip",
+    closeInspector: "Fermer les réglages du clip",
+    openInspector: "Réglages du clip",
     chooseStep: "Sélectionnez un clip pour le modifier",
     duration: "Durée (secondes)",
     transition: "Transition (secondes)",
@@ -162,6 +170,8 @@ const TEXT = {
     ledfxCatalogError: "Impossible d’actualiser le catalogue d’effets LedFx",
     effect: "Effet",
     syncToMusic: "Synchroniser avec la musique",
+    waitingForTempo: "En attente des basses pour détecter le tempo",
+    detectedTempo: "Tempo détecté",
     noSupportedEffects: "Aucun effet disponible pour les lumières sélectionnées",
     moveLeft: "Déplacer avant",
     moveRight: "Déplacer après",
@@ -322,7 +332,10 @@ const STYLE = `
   .live-badge { border-radius:999px; padding:5px 8px; background:color-mix(in srgb,var(--fx-good) 14%,transparent); color:var(--fx-good); font-size:10px; }
   .live-badge.off { background:color-mix(in srgb,var(--fx-muted) 13%,transparent); color:var(--fx-muted); }
   .track-remove { padding:4px 7px; font-size:10px; }
-  .inspector { padding-bottom:16px; }
+  .inspector { display:none; position:fixed; z-index:20; right:22px; bottom:22px; width:min(360px,calc(100vw - 32px)); max-height:80vh; overflow:hidden; padding-bottom:0; }
+  .inspector.open { display:block; }
+  .inspector .card-head { position:sticky; top:0; z-index:1; padding:12px 14px; background:var(--fx-panel); }
+  .inspector .form { max-height:calc(80vh - 54px); overflow-y:auto; padding:0 14px 14px; }
   .form { padding:0 17px; display:grid; gap:14px; }
   label.field { display:grid; gap:6px; color:var(--fx-muted); font-size:12px; }
   input[type="text"],input[type="number"],select,textarea { width:100%; min-width:0; border:1px solid var(--fx-border); border-radius:9px; background:var(--primary-background-color); color:var(--primary-text-color); padding:9px 10px; outline:none; }
@@ -358,7 +371,7 @@ const STYLE = `
   .footer { max-width:1600px; margin:14px auto 0; display:flex; justify-content:space-between; align-items:center; color:var(--fx-muted); font-size:12px; gap:10px; }
   .loading { padding:30px; text-align:center; color:var(--fx-muted); }
   @media(max-width:1050px) { .workspace { grid-template-columns:210px minmax(0,1fr); } .right-column { grid-column:2; } }
-  @media(max-width:700px) { .page { padding:18px 12px 32px; } .topbar { align-items:flex-start; flex-direction:column; } .workspace { grid-template-columns:1fr; } .right-column { grid-column:auto; } .library { min-height:0; } .sequence-list { max-height:190px; overflow:auto; } .editor-head { align-items:flex-start; } .top-actions { width:100%; } .top-actions button { flex:1; } .transport { width:100%; } .live-overview { grid-template-columns:1fr; } .view-tabs { width:100%; } .view-tabs button { flex:1; } }
+  @media(max-width:700px) { .page { padding:18px 12px 32px; } .topbar { align-items:flex-start; flex-direction:column; } .workspace { grid-template-columns:1fr; } .right-column { grid-column:auto; } .library { min-height:0; } .sequence-list { max-height:190px; overflow:auto; } .editor-head { align-items:flex-start; } .top-actions { width:100%; } .top-actions button { flex:1; } .transport { width:100%; } .live-overview { grid-template-columns:1fr; } .view-tabs { width:100%; } .view-tabs button { flex:1; } .inspector { right:10px; bottom:10px; width:calc(100vw - 20px); max-height:82vh; } .inspector .form { max-height:calc(82vh - 54px); } }
 `;
 
 const escapeHtml = (value) =>
@@ -376,6 +389,10 @@ const rgbHex = (rgb) =>
 const timeLabel = (seconds) => {
   const whole = Math.floor(seconds);
   return `${String(Math.floor(whole / 60)).padStart(2, "0")}:${String(whole % 60).padStart(2, "0")}`;
+};
+const formatOptionValue = (value, step) => {
+  const precision = (String(step).split(".")[1] || "").length;
+  return Number(value).toFixed(Math.min(precision, 3));
 };
 const curveCoordinates = (point) => ({
   x: 8 + Number(point.time) * 284,
@@ -421,6 +438,8 @@ class HomeAssistantFxSequencer extends HTMLElement {
     this._view = "studio";
     this._playingSequenceId = null;
     this._audioLiveActive = false;
+    this._detectedBpm = null;
+    this._inspectorOpen = false;
     this._liveRefreshTimer = null;
     this._liveRefreshBusy = false;
     this._dirty = false;
@@ -455,7 +474,13 @@ class HomeAssistantFxSequencer extends HTMLElement {
     this._render();
     if (this._liveRefreshTimer === null) {
       this._liveRefreshTimer = window.setInterval(() => {
-        if (this._view === "live" && !this._loading) this._refreshLive();
+        if (
+          !this._loading &&
+          (this._view === "live" ||
+            (this._playingSequenceId && this._selectedClip?.sync_to_music))
+        ) {
+          this._refreshLive();
+        }
       }, 1500);
     }
   }
@@ -557,10 +582,12 @@ class HomeAssistantFxSequencer extends HTMLElement {
       this._mode = data.mode || "off";
       this._playingSequenceId = data.playing_sequence_id || null;
       this._audioLiveActive = Boolean(data.audio_live_active);
+      this._detectedBpm = data.detected_bpm ?? null;
       if (!this._selectedId || !this._sequences.some((item) => item.id === this._selectedId)) {
         this._selectedId = this._sequences[0]?.id || null;
       }
       this._ensureSelection();
+      this._inspectorOpen = Boolean(this._selectedClip);
       this._agents = agentsResult.agents?.agents || [];
       this._prefetchEnabled = Boolean(data.prefetch_enabled);
       this._selectedAgent = this._agents.some((agent) => agent.id === data.prefetch_agent_id)
@@ -604,13 +631,25 @@ class HomeAssistantFxSequencer extends HTMLElement {
       this._mode = data.mode || "off";
       this._playingSequenceId = data.playing_sequence_id || null;
       this._audioLiveActive = Boolean(data.audio_live_active);
+      this._detectedBpm = data.detected_bpm ?? null;
       this._prefetchEnabled = Boolean(data.prefetch_enabled);
       if (data.prefetch_agent_id) this._selectedAgent = data.prefetch_agent_id;
       if (!this._sequences.some((item) => item.id === this._selectedId)) {
         this._selectedId = this._sequences[0]?.id || null;
       }
       this._ensureSelection();
+      this._inspectorOpen = Boolean(this._selectedClip);
       this._dirty = false;
+      this._render();
+    } catch (error) {
+      this._setNotice(error.message || this._t.unknownError, true);
+    }
+  }
+
+  async _refreshLights() {
+    try {
+      const data = await this._hass.callWS({ type: `${DOMAIN}/list_sequences` });
+      this._lights = data.lights || [];
       this._render();
     } catch (error) {
       this._setNotice(error.message || this._t.unknownError, true);
@@ -626,7 +665,17 @@ class HomeAssistantFxSequencer extends HTMLElement {
       this._mode = data.mode || "off";
       this._playingSequenceId = data.playing_sequence_id || null;
       this._audioLiveActive = Boolean(data.audio_live_active);
-      this._render();
+      this._detectedBpm = data.detected_bpm ?? null;
+      if (this._view === "live") {
+        this._render();
+      } else {
+        const tempoStatus = this.shadowRoot.querySelector("[data-detected-bpm]");
+        if (tempoStatus) {
+          tempoStatus.textContent = this._detectedBpm
+            ? `${this._t.detectedTempo}: ${Math.round(this._detectedBpm)} BPM`
+            : this._t.waitingForTempo;
+        }
+      }
     } catch (error) {
       this._setNotice(error.message || this._t.unknownError, true);
     } finally {
@@ -882,8 +931,11 @@ class HomeAssistantFxSequencer extends HTMLElement {
             <span class="color-field"><input type="color" data-plugin-option="${escapeHtml(field.id)}" value="${escapeHtml(value)}"><span class="color-value">${escapeHtml(String(value).toUpperCase())}</span></span>
           </label>`;
         }
+        if (field.type === "boolean") {
+          return `<label class="loop"><input type="checkbox" data-plugin-option="${escapeHtml(field.id)}" ${value ? "checked" : ""}> ${escapeHtml(label)}</label>`;
+        }
         return `<label class="field">
-          <span class="range-label"><span>${escapeHtml(label)}</span><span data-plugin-option-value="${escapeHtml(field.id)}">${Number(value).toFixed(1)}</span></span>
+          <span class="range-label"><span>${escapeHtml(label)}</span><span data-plugin-option-value="${escapeHtml(field.id)}">${formatOptionValue(value, field.step)}</span></span>
           <input type="range" data-plugin-option="${escapeHtml(field.id)}" min="${field.min}" max="${field.max}" step="${field.step}" value="${Number(value)}">
         </label>`;
       }).join("")
@@ -996,6 +1048,7 @@ class HomeAssistantFxSequencer extends HTMLElement {
                     <span>${t.total}: ${total.toFixed(2)}${t.seconds}</span>
                     <span class="timeline-legend"><i class="transition-swatch"></i>${t.transitionLegend}</span>
                     <button data-action="add-clip" ${!tracks.length || tracks.reduce((sum, item) => sum + item.clips.length, 0) >= 512 || track?.clips.length >= 256 ? "disabled" : ""}>${t.addStep}</button>
+                    <button data-action="open-inspector" aria-label="${t.openInspector}" ${clip ? "" : "disabled"}>${t.openInspector}</button>
                   </div>
                   <div class="timeline-scroll">
                     <div class="track-tools">
@@ -1003,6 +1056,7 @@ class HomeAssistantFxSequencer extends HTMLElement {
                         ${newTargetPicker}
                       </div>
                       <button data-action="add-track" ${this._lights.length && tracks.length < 64 ? "" : "disabled"}>${t.addTrack}</button>
+                      <button class="icon" data-action="refresh-lights" title="${t.refreshLights}" aria-label="${t.refreshLights}">↻</button>
                     </div>
                     <div class="ruler" style="width:${canvasWidth}px">${ruler}</div>
                     <div class="track-lanes">${lanes || `<div class="empty">${t.noLights}</div>`}</div>
@@ -1011,8 +1065,8 @@ class HomeAssistantFxSequencer extends HTMLElement {
               ` : `<div class="empty">${t.empty}</div>`}
             </section>
             <aside class="right-column">
-              <section class="card inspector">
-                <div class="card-head"><h2>${t.inspector}</h2><span class="seq-meta">${clip ? `${track.clips.indexOf(clip) + 1}/${track.clips.length}` : ""}</span></div>
+              <section class="card inspector ${this._inspectorOpen && clip ? "open" : ""}" role="dialog" aria-modal="false" aria-label="${t.inspector}">
+                <div class="card-head"><h2>${t.inspector}</h2><span class="seq-meta">${clip ? `${track.clips.indexOf(clip) + 1}/${track.clips.length}` : ""}</span><button class="icon" data-action="close-inspector" title="${t.closeInspector}" aria-label="${t.closeInspector}">×</button></div>
                 ${clip ? `
                   <div class="form">
                     <label class="field">${t.groupName}
@@ -1057,6 +1111,9 @@ class HomeAssistantFxSequencer extends HTMLElement {
                       </label>
                       ${brightnessCurveEditor}
                       <label class="loop"><input type="checkbox" data-clip-field="sync_to_music" ${clip.sync_to_music ? "checked" : ""} ${selectedPlugin && !selectedPlugin.supports_music_sync ? "disabled" : ""}> ${t.syncToMusic}</label>
+                      ${clip.sync_to_music && selectedPlugin?.options?.some((field) => field.id === "tempo_bpm")
+                        ? `<p class="curve-help" data-detected-bpm>${this._detectedBpm ? `${t.detectedTempo}: ${Math.round(this._detectedBpm)} BPM` : t.waitingForTempo}</p>`
+                        : ""}
                     ` : ""}
                     <div class="step-actions">
                       <button data-action="duplicate-clip">${t.duplicate}</button>
@@ -1112,7 +1169,10 @@ class HomeAssistantFxSequencer extends HTMLElement {
     if (event.target.matches("[data-plugin-option]")) {
       const value = [...this.shadowRoot.querySelectorAll("[data-plugin-option-value]")]
         .find((item) => item.dataset.pluginOptionValue === event.target.dataset.pluginOption);
-      if (value) value.textContent = Number(event.target.value).toFixed(1);
+      const field = this._pluginEffects
+        .find((item) => item.id === this._selectedClip?.plugin_id)
+        ?.options?.find((item) => item.id === event.target.dataset.pluginOption);
+      if (value) value.textContent = formatOptionValue(event.target.value, field?.step ?? 1);
       return;
     }
     if (event.target.matches("[data-clip-field='brightness']")) {
@@ -1164,7 +1224,9 @@ class HomeAssistantFxSequencer extends HTMLElement {
       clip.options ||= {};
       clip.options[field.id] = field.type === "number"
         ? Number(target.value)
-        : target.value;
+        : field.type === "boolean"
+          ? target.checked
+          : target.value;
       this._changed();
     } else if (target.dataset.clipField) {
       const clip = this._selectedClip;
@@ -1282,6 +1344,7 @@ class HomeAssistantFxSequencer extends HTMLElement {
     if (clipButton && !this._drag) {
       this._selectedTrackId = clipButton.dataset.trackId;
       this._selectedClipId = clipButton.dataset.clipId;
+      this._inspectorOpen = true;
       this._render();
       return;
     }
@@ -1293,8 +1356,16 @@ class HomeAssistantFxSequencer extends HTMLElement {
         this._view = button.dataset.view;
         this._render();
         if (this._view === "live") await this._refreshLive();
+      } else if (action === "open-inspector") {
+        this._inspectorOpen = true;
+        this._render();
+      } else if (action === "close-inspector") {
+        this._inspectorOpen = false;
+        this._render();
       } else if (action === "select-target-group") {
         this._selectTargetGroup(button);
+      } else if (action === "refresh-lights") {
+        await this._refreshLights();
       } else if (action === "play-listed") {
         await this._playSequence(button.dataset.id);
       } else if (action === "remove-brightness-point") {
@@ -1392,6 +1463,7 @@ class HomeAssistantFxSequencer extends HTMLElement {
     this._selectedId = sequence.id;
     this._selectedTrackId = sequence.tracks[0].id;
     this._selectedClipId = sequence.tracks[0].clips[0].id;
+    this._inspectorOpen = true;
     this._dirty = true;
     this._setNotice("");
   }
@@ -1496,6 +1568,7 @@ class HomeAssistantFxSequencer extends HTMLElement {
     track.clips.push(clip);
     this._selectedTrackId = track.id;
     this._selectedClipId = clip.id;
+    this._inspectorOpen = true;
     this._changed();
   }
 
@@ -1517,6 +1590,7 @@ class HomeAssistantFxSequencer extends HTMLElement {
     };
     track.clips.push(duplicate);
     this._selectedClipId = duplicate.id;
+    this._inspectorOpen = true;
     this._changed();
   }
 

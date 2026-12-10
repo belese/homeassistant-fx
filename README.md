@@ -22,16 +22,22 @@ The project is distributed under GPL-3.0-only; see `LICENSE`.
   tracks and remain compatible.
 - Pick lights in a searchable, Home Assistant-style list grouped by their
   registry area and labels; select or deselect a whole group when creating or
-  editing a track.
+  editing a track. The sequencer refreshes its light list from Home Assistant
+  when opened, and the refresh button also discovers lights added later.
 - Shape each clip's brightness with a visual, draggable envelope: click to add
   keyframes, drag them in time and level, and remove points individually. The
   bottom of the curve is black; the top is the clip's selected brightness.
+- Select a timeline clip to open its compact floating settings panel. Edit the
+  envelope, plugin parameters, colors, and timing there without giving up
+  timeline space.
 - Use the Live view to monitor light colors, on/off states, and brightness,
   see the active sequence or audio-reactive output, and start a saved sequence.
 - Use the bundled `multi_gradient` and `multi_wave` sequence effects for
   coordinated per-light colors. Their editable options are declared in
   `sequence_effects/effects.yaml`; lights follow the order assigned to the
-  track.
+  track. Reverse direction and gradient span are configurable, while the wave
+  effect adds spacing and a BPM tempo. With music sync enabled, repeated bass
+  peaks in incoming audio frames estimate beat tempo and phase.
 - Add native `Breathe` and `Rainbow` effect steps, choose a light effect
   exposed by the selected Home Assistant light (including WLED effects exposed
   by the Home Assistant WLED integration), or use a catalogued LedFx effect when

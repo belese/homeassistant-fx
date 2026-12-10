@@ -125,6 +125,8 @@ process_audio_frame:
   description: >
     Render a normalized audio frame in live mode or, for native and WLED
     outputs, while the selected media player is playing in auto mode.
+    Music-synchronized multi-light waves estimate tempo from repeated bass
+    peaks, so send frames continuously while the sequence plays.
   fields:
     bass:
       name: Bass

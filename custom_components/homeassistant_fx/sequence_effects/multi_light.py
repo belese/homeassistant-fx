@@ -40,14 +40,22 @@ class MultiLightEffect:
             max(0, int(step.get("_target_index", 0))), target_count - 1
         )
         position = target_index / max(1, target_count - 1)
+        if options.get("reverse", False):
+            position = 1 - position
 
         if self.algorithm == "gradient":
-            blend = position
+            blend = min(1.0, position / float(options.get("spread", 1)))
         else:
             speed = float(options["speed"])
             waves = float(options["waves"])
-            audio_phase = features["bass"] * 0.25 if features is not None else 0
-            phase = 2 * pi * (position * waves - elapsed * speed + audio_phase)
+            tempo = float(options.get("tempo_bpm", 120))
+            beat_phase = features.get("beat_phase") if features is not None else None
+            cycles = (
+                float(beat_phase)
+                if beat_phase is not None
+                else elapsed * tempo / 60
+            )
+            phase = 2 * pi * (position * waves - cycles * speed)
             blend = (sin(phase) + 1) / 2
 
         color = tuple(
@@ -100,6 +108,11 @@ def load_multi_light_effects() -> dict[str, dict[str, Any]]:
                     or re.fullmatch(r"#[0-9a-fA-F]{6}", color) is None
                 ):
                     raise ValueError(f"Invalid color option in multi-light effect {effect_id!r}")
+            elif option.get("type") == "boolean":
+                if type(option.get("default")) is not bool:
+                    raise ValueError(
+                        f"Invalid boolean option in multi-light effect {effect_id!r}"
+                    )
             elif option.get("type") == "number":
                 if any(
                     isinstance(option.get(key), bool)

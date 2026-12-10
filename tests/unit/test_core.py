@@ -18,6 +18,7 @@ from custom_components.homeassistant_fx.core import (
     DEFAULT_SEQUENCES,
     EFFECT_ENGINES,
     LightFrame,
+    MusicTempoTracker,
     PluginRegistry,
     SEQUENCE_EFFECTS,
     SequencePlayer,
@@ -49,6 +50,22 @@ class StartupPlaybackSuppressionTests(unittest.TestCase):
 
 
 class LightTargetConfigurationTests(unittest.TestCase):
+    def test_refreshes_light_entities_for_the_existing_output(self):
+        light_entities = ["light.old"]
+        controller = object.__new__(HomeAssistantFX)
+        controller.light_entities = light_entities
+        controller.output = SimpleNamespace(_entity_ids=light_entities)
+        controller.hass = SimpleNamespace(
+            states=SimpleNamespace(
+                async_entity_ids=Mock(return_value={"light.z", "light.a"})
+            )
+        )
+
+        controller.refresh_light_entities()
+
+        self.assertEqual(controller.light_entities, ["light.a", "light.z"])
+        self.assertIs(controller.output._entity_ids, controller.light_entities)
+
     def test_lists_effects_available_on_any_light_for_per_track_selection(self):
         lights = {
             "light.one": SimpleNamespace(
@@ -335,6 +352,46 @@ class SequenceValidationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "bass"):
             validate_audio_features({"bass": 1.1, "mid": 0, "treble": 0, "rms": 0})
 
+
+class MusicTempoTrackerTests(unittest.TestCase):
+    def test_player_exposes_tempo_estimated_from_music_frames(self):
+        player = SequencePlayer(AsyncMock())
+        player._task = SimpleNamespace(done=lambda: False)
+        frames = (
+            (0.0, 0.8),
+            (0.1, 0.1),
+            (0.5, 0.8),
+            (0.6, 0.1),
+            (1.0, 0.8),
+            (1.1, 0.1),
+            (1.5, 0.8),
+        )
+        for timestamp, bass in frames:
+            with patch(
+                "custom_components.homeassistant_fx.core.monotonic",
+                return_value=timestamp,
+            ):
+                player.set_audio_features(
+                    {"bass": bass, "mid": 0.0, "treble": 0.0, "rms": bass}
+                )
+
+        self.assertEqual(player.detected_bpm, 120)
+        self.assertEqual(player._audio_features["beat_phase"], 0)
+
+    def test_detects_bpm_and_phase_from_bass_onsets(self):
+        tracker = MusicTempoTracker()
+        detected = {}
+        for beat_time in (0.0, 0.5, 1.0, 1.5):
+            if beat_time:
+                tracker.update(0.1, beat_time - 0.1)
+            detected = tracker.update(0.8, beat_time)
+
+        self.assertEqual(detected["bpm"], 120)
+        self.assertAlmostEqual(
+            tracker.update(0.1, 1.75)["beat_phase"], 0.5
+        )
+        self.assertEqual(tracker.update(0.1, 4.1), {})
+
     def test_validates_timeline_targets_and_light_specific_effects(self):
         timeline = {
             "id": "timeline",
@@ -544,8 +601,20 @@ class PluginTests(unittest.TestCase):
         )
 
         self.assertEqual(clip["options"]["end_color"], "#35d7c5")
+        self.assertEqual(clip["options"]["reverse"], False)
+        self.assertEqual(clip["options"]["spread"], 1.0)
         self.assertEqual(first.color, (0, 0, 0))
         self.assertEqual(last.color, (53, 215, 197))
+        reverse_first = effect.render(
+            {
+                **clip,
+                "options": {**clip["options"], "reverse": True},
+                "_target_entity_ids": ("light.one", "light.two", "light.three"),
+                "_target_index": 0,
+            },
+            0,
+        )
+        self.assertEqual(reverse_first.color, (53, 215, 197))
 
     def test_yaml_multi_light_wave_validates_options_and_varies_by_position(self):
         raw = {
@@ -586,7 +655,18 @@ class PluginTests(unittest.TestCase):
         )
 
         self.assertEqual(clip["options"]["speed"], 1.0)
+        self.assertEqual(clip["options"]["tempo_bpm"], 120.0)
         self.assertNotEqual(first.color, second.color)
+        beat_start = effect.render(
+            {
+                **clip,
+                "_target_entity_ids": ("light.one",),
+                "_target_index": 0,
+            },
+            0,
+            {"bass": 0.0, "mid": 0.0, "treble": 0.0, "rms": 0.0, "beat_phase": 0.75},
+        )
+        self.assertEqual(beat_start.color, (53, 215, 197))
         invalid = {
             **raw,
             "tracks": [
@@ -603,6 +683,42 @@ class PluginTests(unittest.TestCase):
         }
         with self.assertRaisesRegex(ValueError, "speed"):
             validate_sequence(invalid, allowed_entity_ids=["light.one", "light.two"])
+        invalid_boolean = {
+            **raw,
+            "tracks": [
+                {
+                    **raw["tracks"][0],
+                    "clips": [
+                        {
+                            **raw["tracks"][0]["clips"][0],
+                            "options": {"reverse": "yes"},
+                        }
+                    ],
+                }
+            ],
+        }
+        with self.assertRaisesRegex(ValueError, "boolean"):
+            validate_sequence(
+                invalid_boolean, allowed_entity_ids=["light.one", "light.two"]
+            )
+        invalid_tempo = {
+            **raw,
+            "tracks": [
+                {
+                    **raw["tracks"][0],
+                    "clips": [
+                        {
+                            **raw["tracks"][0]["clips"][0],
+                            "options": {"tempo_bpm": 241},
+                        }
+                    ],
+                }
+            ],
+        }
+        with self.assertRaisesRegex(ValueError, "tempo_bpm"):
+            validate_sequence(
+                invalid_tempo, allowed_entity_ids=["light.one", "light.two"]
+            )
 
     def test_native_sequence_effect_sync_scales_brightness_with_audio(self):
         player = SequencePlayer(AsyncMock())

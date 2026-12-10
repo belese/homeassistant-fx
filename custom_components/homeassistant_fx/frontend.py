@@ -77,6 +77,7 @@ def websocket_list_sequences(
         return
 
     controller = next(iter(controllers.values()))
+    controller.refresh_light_entities()
     areas = area_registry.async_get(hass).areas
     devices = device_registry.async_get(hass).devices
     entities = entity_registry.async_get(hass).entities
@@ -137,6 +138,7 @@ def websocket_list_sequences(
             "mode": controller.mode,
             "playing_sequence_id": controller.playing_sequence_id,
             "audio_live_active": controller._audio_live_active,
+            "detected_bpm": controller.player.detected_bpm,
             "prefetch_enabled": controller.prefetch_agent_id is not None,
             "prefetch_configured": controller.prefetch_configured,
             "prefetch_agent_id": controller.prefetch_agent_id,

@@ -10,6 +10,19 @@ effects:
         label_fr: "Couleur finale"
         type: color
         default: "#35D7C5"
+      - id: reverse
+        label: Reverse direction
+        label_fr: "Inverser le sens"
+        type: boolean
+        default: false
+      - id: spread
+        label: Gradient span
+        label_fr: "Étendue du dégradé"
+        type: number
+        min: 0.25
+        max: 1
+        step: 0.05
+        default: 1
   multi_wave:
     label: Multi-light wave
     label_fr: "Vague multi-lumières"
@@ -21,6 +34,19 @@ effects:
         label_fr: "Couleur secondaire"
         type: color
         default: "#35D7C5"
+      - id: reverse
+        label: Reverse direction
+        label_fr: "Inverser le sens"
+        type: boolean
+        default: false
+      - id: tempo_bpm
+        label: Tempo (BPM)
+        label_fr: "Tempo (BPM)"
+        type: number
+        min: 40
+        max: 240
+        step: 1
+        default: 120
       - id: speed
         label: Speed
         label_fr: Vitesse

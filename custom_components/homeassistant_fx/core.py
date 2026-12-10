@@ -6,9 +6,12 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from collections import deque
 from collections.abc import Awaitable, Callable, Collection, Mapping
 from dataclasses import dataclass, replace
 from math import isfinite
+from statistics import median
+from time import monotonic
 from typing import Any, Generic, Protocol, TypeVar
 
 _LOGGER = logging.getLogger(__name__)
@@ -299,6 +302,13 @@ def _validate_plugin_options(
                     f"{option_id!r} must be a six-digit hex color"
                 )
             normalized[option_id] = f"#{color.lower()}"
+        elif field["type"] == "boolean":
+            if type(value) is not bool:
+                raise ValueError(
+                    f"Step {step_index} plugin {plugin_id!r} option "
+                    f"{option_id!r} must be a boolean"
+                )
+            normalized[option_id] = value
         else:
             if (
                 isinstance(value, bool)
@@ -663,6 +673,57 @@ def _validate_timeline_sequence(
     }
 
 
+class MusicTempoTracker:
+    """Estimate beat tempo and phase from rising bass transients."""
+
+    _LOW_THRESHOLD = 0.3
+    _HIGH_THRESHOLD = 0.6
+    _MIN_INTERVAL = 0.25
+    _MAX_INTERVAL = 2.0
+    _MIN_INTERVALS = 3
+
+    def __init__(self) -> None:
+        self._intervals: deque[float] = deque(maxlen=8)
+        self._last_beat: float | None = None
+        self._armed = True
+
+    def reset(self) -> None:
+        self._intervals.clear()
+        self._last_beat = None
+        self._armed = True
+
+    def update(self, bass: float, now: float) -> dict[str, float]:
+        if bass <= self._LOW_THRESHOLD:
+            self._armed = True
+        elif self._armed and bass >= self._HIGH_THRESHOLD:
+            self._armed = False
+            if self._last_beat is None:
+                self._last_beat = now
+            else:
+                interval = now - self._last_beat
+                if interval >= self._MIN_INTERVAL:
+                    if interval > self._MAX_INTERVAL:
+                        self._intervals.clear()
+                    else:
+                        self._intervals.append(interval)
+                    self._last_beat = now
+
+        if not self._intervals or self._last_beat is None:
+            return {}
+
+        beat_interval = median(self._intervals)
+        if now - self._last_beat > max(2.5, beat_interval * 2.5):
+            self.reset()
+            return {}
+        if len(self._intervals) < self._MIN_INTERVALS:
+            return {}
+
+        return {
+            "bpm": round(60 / beat_interval, 1),
+            "beat_phase": ((now - self._last_beat) / beat_interval) % 1,
+        }
+
+
 def validate_audio_features(raw: Mapping[str, Any]) -> dict[str, float]:
     """Validate normalized audio feature values."""
     normalized: dict[str, float] = {}
@@ -693,6 +754,7 @@ class SequencePlayer:
         self._on_error = on_error or self._log_error
         self._min_step_interval = min_step_interval
         self._task: asyncio.Task[None] | None = None
+        self._tempo_tracker = MusicTempoTracker()
         self._audio_features = {"bass": 0.0, "mid": 0.0, "treble": 0.0, "rms": 0.0}
 
     @property
@@ -733,12 +795,21 @@ class SequencePlayer:
             "treble": 0.0,
             "rms": 0.0,
         }
+        self._tempo_tracker.reset()
         if turn_lights_off:
             await self._write_frame(None)
 
     def set_audio_features(self, features: Mapping[str, float]) -> None:
         """Update the audio values used by music-synchronized sequence steps."""
         self._audio_features = validate_audio_features(features)
+        self._audio_features.update(
+            self._tempo_tracker.update(self._audio_features["bass"], monotonic())
+        )
+
+    @property
+    def detected_bpm(self) -> float | None:
+        """Return the current detected tempo while synchronized audio is active."""
+        return self._audio_features.get("bpm") if self.is_playing else None
 
     async def _run(self, sequence: Mapping[str, Any]) -> None:
         if "tracks" in sequence:
