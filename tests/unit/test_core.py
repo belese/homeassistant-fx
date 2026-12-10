@@ -48,6 +48,26 @@ class StartupPlaybackSuppressionTests(unittest.TestCase):
         self.assertNotIn("homeassistant_fx_suppress_auto_play", hass.data)
 
 
+class LightTargetConfigurationTests(unittest.TestCase):
+    def test_lists_effects_available_on_any_light_for_per_track_selection(self):
+        lights = {
+            "light.one": SimpleNamespace(
+                attributes={"effect_list": ["Colorloop", "Pulse"]}
+            ),
+            "light.two": SimpleNamespace(attributes={"effect_list": ["Rainbow"]}),
+        }
+        controller = object.__new__(HomeAssistantFX)
+        controller.light_entities = list(lights)
+        controller.hass = SimpleNamespace(
+            states=SimpleNamespace(get=lights.get)
+        )
+
+        self.assertEqual(
+            controller.available_home_assistant_effects,
+            ("Colorloop", "Pulse", "Rainbow"),
+        )
+
+
 class TrackSequenceGenerationTests(unittest.IsolatedAsyncioTestCase):
     async def test_music_frames_feed_an_active_synchronized_sequence(self):
         state = SimpleNamespace(state="playing")

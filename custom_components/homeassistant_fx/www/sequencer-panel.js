@@ -18,6 +18,8 @@ const TEXT = {
     addTrack: "Add track",
     track: "Track",
     groupLights: "Track lights",
+    allLights: "All available lights",
+    transitionLegend: "Striped area = transition",
     removeTrack: "Remove track",
     inspector: "Clip inspector",
     chooseStep: "Select a timeline clip to edit it",
@@ -36,7 +38,7 @@ const TEXT = {
     ledfxCatalogError: "Could not refresh the LedFx effect catalog",
     effect: "Effect",
     syncToMusic: "Sync to music",
-    noSupportedEffects: "No effects are shared by all selected lights",
+    noSupportedEffects: "No effects are available for the selected lights",
     moveLeft: "Move earlier",
     moveRight: "Move later",
     duplicate: "Duplicate clip",
@@ -45,7 +47,7 @@ const TEXT = {
     onClip: "On",
     offClip: "Off",
     groupName: "Track name",
-    noLights: "No configured lights",
+    noLights: "No lights available",
     maxTracks: "A timeline can contain at most 64 tracks.",
     maxClips: "A timeline can contain at most 512 clips.",
     save: "Save",
@@ -94,6 +96,8 @@ const TEXT = {
     addTrack: "Ajouter une piste",
     track: "Piste",
     groupLights: "Lumières de la piste",
+    allLights: "Toutes les lumières disponibles",
+    transitionLegend: "Zone hachurée = transition",
     removeTrack: "Supprimer la piste",
     inspector: "Édition du clip",
     chooseStep: "Sélectionnez un clip pour le modifier",
@@ -112,7 +116,7 @@ const TEXT = {
     ledfxCatalogError: "Impossible d’actualiser le catalogue d’effets LedFx",
     effect: "Effet",
     syncToMusic: "Synchroniser avec la musique",
-    noSupportedEffects: "Aucun effet commun à toutes les lumières sélectionnées",
+    noSupportedEffects: "Aucun effet disponible pour les lumières sélectionnées",
     moveLeft: "Déplacer avant",
     moveRight: "Déplacer après",
     duplicate: "Dupliquer le clip",
@@ -121,7 +125,7 @@ const TEXT = {
     onClip: "Allumer",
     offClip: "Éteindre",
     groupName: "Nom de la piste",
-    noLights: "Aucune lumière configurée",
+    noLights: "Aucune lumière disponible",
     maxTracks: "Une chronologie ne peut pas dépasser 64 pistes.",
     maxClips: "Une chronologie ne peut pas dépasser 512 clips.",
     save: "Enregistrer",
@@ -170,7 +174,7 @@ const STYLE = `
     font-family: var(--paper-font-body1_-_font-family, Roboto, sans-serif);
   }
   * { box-sizing: border-box; }
-  .page { min-height: 100vh; padding: 28px clamp(16px, 3vw, 42px) 48px; background: var(--primary-background-color); }
+  .page { min-height: 100vh; padding: 28px clamp(16px, 3vw, 42px) 48px; background: radial-gradient(ellipse at 50% -18%, color-mix(in srgb,var(--fx-accent) 12%,transparent), transparent 58%),var(--primary-background-color); }
   .topbar { display:flex; align-items:center; justify-content:space-between; gap:20px; margin:0 auto 22px; max-width:1600px; }
   h1 { margin:0; font-size:clamp(24px, 3vw, 34px); letter-spacing:-.04em; font-weight:750; }
   .subtitle { color:var(--fx-muted); margin:7px 0 0; font-size:14px; }
@@ -188,7 +192,7 @@ const STYLE = `
   .notice { max-width:1600px; margin:0 auto 14px; padding:11px 14px; border:1px solid var(--fx-border); border-radius:10px; background:var(--fx-panel); }
   .notice.error { border-color:var(--error-color, #ff7878); }
   .workspace { max-width:1600px; margin:auto; display:grid; grid-template-columns:minmax(190px,240px) minmax(360px,1fr) minmax(250px,300px); gap:16px; align-items:start; }
-  .card { border:1px solid var(--fx-border); border-radius:16px; background:var(--fx-panel); box-shadow:0 12px 35px rgba(0,0,0,.08); }
+  .card { border:1px solid var(--fx-border); border-radius:16px; background:var(--fx-panel); box-shadow:0 12px 35px rgba(0,0,0,.08); backdrop-filter:blur(16px); }
   .card-head { padding:16px 17px 12px; display:flex; justify-content:space-between; align-items:center; gap:12px; }
   h2 { font-size:14px; text-transform:uppercase; letter-spacing:.09em; color:var(--fx-muted); margin:0; }
   .library { min-height:460px; overflow:hidden; }
@@ -209,26 +213,30 @@ const STYLE = `
   .loop { display:flex; align-items:center; gap:8px; color:var(--fx-muted); font-size:13px; white-space:nowrap; }
   input[type="checkbox"] { accent-color:var(--fx-accent); }
   .timeline-wrap { padding:18px 19px 24px; }
-  .timeline-toolbar { display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:16px; }
-  .timeline-toolbar strong { font-size:14px; }
+  .timeline-toolbar { display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:16px; flex-wrap:wrap; }
+  .timeline-toolbar strong { font-size:15px; letter-spacing:-.02em; }
   .timeline-toolbar span { color:var(--fx-muted); font-size:12px; }
+  .timeline-legend { display:inline-flex; align-items:center; gap:7px; color:var(--fx-muted); font-size:11px; }
+  .transition-swatch { width:26px; height:12px; border:1px solid color-mix(in srgb,var(--fx-accent) 45%,var(--fx-border)); border-radius:4px; background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--fx-accent) 70%,transparent) 0 2px,transparent 2px 6px); }
   .timeline-scroll { overflow-x:auto; padding:5px 2px 12px; }
   .ruler,.track-lanes { position:relative; min-width:max-content; }
   .ruler { height:25px; border-bottom:1px solid var(--fx-border); margin:0 0 8px; }
   .ruler-mark { position:absolute; top:0; height:100%; border-left:1px solid var(--fx-border); padding:2px 0 0 5px; color:var(--fx-muted); font:10px ui-monospace,monospace; }
-  .track-lane { display:grid; grid-template-columns:150px 1fr; min-height:74px; border-bottom:1px solid var(--fx-border); }
-  .track-head { padding:8px; display:flex; flex-direction:column; justify-content:center; gap:4px; background:color-mix(in srgb,var(--fx-accent) 6%,transparent); }
+  .track-lane { display:grid; grid-template-columns:150px 1fr; min-height:78px; border-bottom:1px solid var(--fx-border); }
+  .track-head { padding:9px 10px; display:flex; flex-direction:column; justify-content:center; gap:5px; background:color-mix(in srgb,var(--fx-accent) 6%,transparent); border-right:1px solid var(--fx-border); }
   .track-head strong { font-size:12px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .track-head small { color:var(--fx-muted); font-size:10px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  .track-lane-content { position:relative; min-height:74px; background-image:linear-gradient(to right,var(--fx-border) 1px,transparent 1px); background-size:96px 100%; }
-  .clip-block { position:absolute; top:9px; height:56px; min-width:22px; border:1px solid rgba(255,255,255,.35); border-radius:9px; color:#fff; text-align:left; overflow:hidden; padding:7px 12px 7px 8px; display:flex; flex-direction:column; justify-content:space-between; box-shadow:inset 0 0 20px rgba(0,0,0,.14); touch-action:none; }
+  .track-lane-content { position:relative; min-height:78px; background-image:linear-gradient(to right,var(--fx-border) 1px,transparent 1px); background-size:96px 100%; }
+  .clip-block { position:absolute; top:10px; height:58px; min-width:22px; border:1px solid rgba(255,255,255,.4); border-radius:10px; color:#fff; text-align:left; overflow:hidden; padding:7px 12px 7px 9px; display:flex; flex-direction:column; justify-content:space-between; box-shadow:0 4px 12px rgba(0,0,0,.18),inset 0 0 20px rgba(0,0,0,.14); touch-action:none; }
   .clip-block.active { outline:2px solid #fff; outline-offset:1px; z-index:2; }
+  .transition-mark { position:absolute; z-index:0; inset:0 auto 0 0; border-right:2px solid rgba(255,255,255,.8); background:repeating-linear-gradient(135deg,rgba(255,255,255,.38) 0 2px,transparent 2px 7px); pointer-events:none; }
   .clip-title,.clip-time { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; text-shadow:0 1px 4px rgba(0,0,0,.75); }
+  .clip-title,.clip-time { position:relative; z-index:1; }
   .clip-title { font-size:10px; font-weight:700; }
   .clip-time { font-size:10px; }
   .resize-handle { position:absolute; top:0; right:0; width:8px; height:100%; cursor:ew-resize; background:rgba(255,255,255,.24); }
   .track-tools { display:flex; align-items:center; gap:8px; margin-bottom:10px; }
-  .track-tools select { min-width:140px; min-height:58px; }
+  .track-tools select { min-width:180px; min-height:76px; }
   .track-remove { padding:4px 7px; font-size:10px; }
   .inspector { padding-bottom:16px; }
   .form { padding:0 17px; display:grid; gap:14px; }
@@ -360,7 +368,7 @@ class HomeAssistantFxSequencer extends HTMLElement {
         }))
         : [{
           id: "legacy_group",
-          name: "All configured lights",
+          name: this._t.allLights,
           entity_ids: this._lights.map((light) => light.entity_id),
           clips,
         }];
@@ -505,13 +513,18 @@ class HomeAssistantFxSequencer extends HTMLElement {
               ? "linear-gradient(135deg,#8b7cff,#45c2b1)"
               : rgbHex(itemClip.color);
         const width = Math.max(22, itemClip.duration * PIXELS_PER_SECOND);
+        const transitionWidth = Math.min(
+          width,
+          Math.max(0, Number(itemClip.transition) || 0) * PIXELS_PER_SECOND,
+        );
         const transitionLabel = itemClip.transition
           ? ` · T ${Number(itemClip.transition).toFixed(1)}s`
           : "";
         return `<button class="clip-block ${item.id === this._selectedTrackId && itemClip.id === this._selectedClipId ? "active" : ""}"
           style="left:${itemClip.start * PIXELS_PER_SECOND}px;width:${width}px;background:${background}"
           data-track-id="${escapeHtml(item.id)}" data-clip-id="${escapeHtml(itemClip.id)}"
-          aria-label="${escapeHtml(label)} at ${Number(itemClip.start).toFixed(1)} seconds for ${Number(itemClip.duration).toFixed(1)} seconds">
+          aria-label="${escapeHtml(label)} at ${Number(itemClip.start).toFixed(1)} seconds for ${Number(itemClip.duration).toFixed(1)} seconds${itemClip.transition ? ` with a ${Number(itemClip.transition).toFixed(1)} second transition` : ""}">
+          ${transitionWidth ? `<span class="transition-mark" style="width:${transitionWidth}px" title="${t.transitionLegend}"></span>` : ""}
           <span class="clip-title">${escapeHtml(label)}</span>
           <span class="clip-time">${Number(itemClip.start).toFixed(1)}s · ${Number(itemClip.duration).toFixed(1)}s${transitionLabel}</span>
           <span class="resize-handle" data-resize-handle aria-label="Resize clip"></span>
@@ -627,6 +640,7 @@ class HomeAssistantFxSequencer extends HTMLElement {
                   <div class="timeline-toolbar">
                     <strong>${t.timeline}</strong>
                     <span>${t.total}: ${total.toFixed(2)}${t.seconds}</span>
+                    <span class="timeline-legend"><i class="transition-swatch"></i>${t.transitionLegend}</span>
                     <button data-action="add-clip" ${!tracks.length || tracks.reduce((sum, item) => sum + item.clips.length, 0) >= 512 || track?.clips.length >= 256 ? "disabled" : ""}>${t.addStep}</button>
                     <button data-action="add-track" ${this._lights.length && tracks.length < 64 ? "" : "disabled"}>${t.addTrack}</button>
                   </div>
@@ -931,7 +945,7 @@ class HomeAssistantFxSequencer extends HTMLElement {
         }))
         : [{
           id: "track_all",
-          name: "All configured lights",
+          name: this._t.allLights,
           entity_ids: this._lights.map((light) => light.entity_id),
         }]).map((track) => ({
         ...track,

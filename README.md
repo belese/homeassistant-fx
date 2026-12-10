@@ -11,18 +11,19 @@ The project is distributed under GPL-3.0-only; see `LICENSE`.
 
 ## What works in this MVP
 
-- Configure one media player (including a Spotify entity) and one or more light
-  entities from the UI.
+- Configure a media player (including a Spotify entity) once; choose any
+  available Home Assistant lights per track in the sequencer, not during setup.
 - Store, replace, and play named lighting sequences.
 - Use the Home Assistant sidebar sequencer to arrange editable clips on a
   multi-track timeline. Create one-light or group tracks, drag clips to position
-  them, resize their duration, and edit color, effects, brightness, and explicit
-  on/off states. Existing step-based sequences are displayed as per-light tracks
-  and remain compatible.
+  them, resize their duration, and edit color, effects, brightness, transitions,
+  and explicit on/off states. Save sequences to the library, reopen them later,
+  and continue editing. Existing step-based sequences are displayed as per-light
+  tracks and remain compatible.
 - Add native `Breathe` and `Rainbow` effect steps, choose a light effect
-  exposed by every selected Home Assistant light (including WLED effects
-  exposed by the Home Assistant WLED integration), or use a catalogued LedFx
-  effect when a LedFx backend is configured.
+  exposed by the selected Home Assistant light (including WLED effects exposed
+  by the Home Assistant WLED integration), or use a catalogued LedFx effect when
+  a LedFx backend is configured.
 - Set a per-clip transition time. Home Assistant light outputs pass it through
   as the standard `transition` service parameter on clip entry; LedFx transition
   behavior remains effect-specific and belongs in that effect's options.
@@ -86,7 +87,7 @@ The AI ambience service sends the prompt to the explicitly selected Home
 Assistant conversation agent. Its response is parsed and validated as a
 sequence before storage; generation never plays lights by itself. The effect
 catalog sent to the agent contains registered sequence plugins, effects
-currently shared by all selected lights, and LedFx effects when configured.
+available on Home Assistant lights, and LedFx effects when configured.
 Generated effects and their optional `sync_to_music` setting are validated
 before storage. Use a conversation agent configured for scene generation
 without Home Assistant control tools if you want to avoid unrelated actions by
@@ -252,7 +253,7 @@ Assistant services or another output.
 The bundled plugins provide native `breathe` and `rainbow` effects plus a Home
 Assistant effect bridge. A custom source can register another plugin without
 changing the sequencer or sequence player. Device effects are discovered from
-`effect_list` and offered only when all selected lights support them. WLED
+`effect_list` and offered for the lights that support them. WLED
 effects exposed through the Home Assistant WLED entity use this same bridge;
 direct WLED UDP sequences use rendered RGB frames.
 LedFx effects are refreshed from the configured server when the sequencer

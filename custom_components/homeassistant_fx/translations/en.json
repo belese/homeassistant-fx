@@ -3,10 +3,9 @@
     "step": {
       "user": {
         "title": "Set up Home Assistant FX",
-        "description": "Choose a media player entity (including Spotify) to trigger automatic playback, and the lights to control.",
+        "description": "Choose a media player entity (including Spotify) to trigger automatic playback. Add light targets to individual racks in the sequencer.",
         "data": {
           "media_player": "Media player",
-          "lights": "Target lights",
           "default_sequence": "Default sequence",
           "engine": "Live effect engine",
           "live_backend": "Live output mode",

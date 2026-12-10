@@ -19,7 +19,6 @@ from .const import (
     CONF_LEDFX_URL,
     CONF_LEDFX_VIRTUAL,
     CONF_LIVE_BACKEND,
-    CONF_LIGHTS,
     CONF_MEDIA_PLAYER,
     CONF_WLED_HOST,
     CONF_WLED_LED_COUNT,
@@ -38,7 +37,7 @@ _ENGINE_LABELS = {
 
 
 class HomeAssistantFXConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
-    """Configure the media player and target lights."""
+    """Configure the media player and live output."""
 
     VERSION = 1
 
@@ -81,9 +80,6 @@ class HomeAssistantFXConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             {
                 vol.Required(CONF_MEDIA_PLAYER): selector.EntitySelector(
                     selector.EntitySelectorConfig(domain="media_player")
-                ),
-                vol.Required(CONF_LIGHTS): selector.EntitySelector(
-                    selector.EntitySelectorConfig(domain="light", multiple=True)
                 ),
                 vol.Required(
                     CONF_DEFAULT_SEQUENCE, default="ambient"

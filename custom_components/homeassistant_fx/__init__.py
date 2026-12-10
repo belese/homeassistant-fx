@@ -23,7 +23,6 @@ from .const import (
     CONF_LEDFX_URL,
     CONF_LEDFX_VIRTUAL,
     CONF_LIVE_BACKEND,
-    CONF_LIGHTS,
     CONF_MEDIA_PLAYER,
     CONF_WLED_HOST,
     CONF_WLED_LED_COUNT,
@@ -85,7 +84,7 @@ class HomeAssistantFX:
         self.entry = entry
         self.store = store
         self.settings_store = settings_store
-        self.light_entities: list[str] = entry.data[CONF_LIGHTS]
+        self.light_entities = list(hass.states.async_entity_ids("light"))
         self.mode = MODE_AUTO if entry.data.get(CONF_AUTO_PLAY, True) else MODE_OFF
         self.sequences: dict[str, dict[str, Any]] = {}
         self.engine: EffectEngine = create_engine(
@@ -283,8 +282,16 @@ class HomeAssistantFX:
 
     @property
     def available_home_assistant_effects(self) -> tuple[str, ...]:
-        """Return HA light effects shared by all currently selected lights."""
-        return self.output.available_effects
+        """Return HA light effects supported by at least one available light."""
+        return tuple(
+            sorted(
+                {
+                    effect
+                    for effects in self.available_home_assistant_effects_by_entity.values()
+                    for effect in effects
+                }
+            )
+        )
 
     @property
     def available_home_assistant_effects_by_entity(
@@ -382,7 +389,7 @@ class HomeAssistantFX:
             "Each track has id, name, entity_ids and clips; each clip has start "
             "and duration in seconds plus its effect fields. Use kind='off' for "
             "visible off clips and kind='on' or 'color' for on/color clips. "
-            "Track entity_ids must be selected lights. Effects may target one or "
+            "Track entity_ids must be available lights. Effects may target one or "
             "more lights by placing them on a track with those entity_ids. "
             "A clip may set kind to native, home_assistant, or ledfx and set "
             "effect to the matching catalog ID/name. LedFx effect clips may set "
@@ -608,7 +615,6 @@ class HomeAssistantFX:
         updated_data.update(
             {
                 CONF_MEDIA_PLAYER: proposal["media_player"],
-                CONF_LIGHTS: proposal["lights"],
                 CONF_ENGINE: proposal["engine"],
                 CONF_DEFAULT_SEQUENCE: proposal["sequence"]["id"],
             }

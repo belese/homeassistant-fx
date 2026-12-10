@@ -3,10 +3,9 @@
     "step": {
       "user": {
         "title": "Configurer Home Assistant FX",
-        "description": "Choisissez une entité de lecteur (y compris Spotify) pour déclencher la lecture automatique, ainsi que les lumières à contrôler.",
+        "description": "Choisissez un lecteur (y compris Spotify) pour déclencher la lecture automatique. Ajoutez les lumières à chaque rack depuis le séquenceur.",
         "data": {
           "media_player": "Lecteur multimédia",
-          "lights": "Lumières cibles",
           "default_sequence": "Séquence automatique",
           "engine": "Moteur d’effet live",
           "live_backend": "Mode de sortie live",
