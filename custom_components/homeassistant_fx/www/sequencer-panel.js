@@ -42,6 +42,13 @@ const TEXT = {
     duration: "Duration (seconds)",
     transition: "Transition (seconds)",
     brightness: "Brightness",
+    brightnessEnvelope: "Brightness envelope",
+    brightnessEnvelopeHelp: "Click the line to add a point. Drag points to adjust time and level. Select a middle point and choose Remove point to delete it.",
+    brightnessAtZero: "Black",
+    brightnessAtFull: "Clip level",
+    removeBrightnessPoint: "Remove point",
+    resetBrightnessCurve: "Reset curve",
+    brightnessCurveLimit: "A curve can contain at most 64 points.",
     effectKind: "Clip type",
     colorStep: "Color",
     nativeEffect: "Native effect",
@@ -136,6 +143,13 @@ const TEXT = {
     duration: "Durée (secondes)",
     transition: "Transition (secondes)",
     brightness: "Luminosité",
+    brightnessEnvelope: "Enveloppe de luminosité",
+    brightnessEnvelopeHelp: "Cliquez sur la courbe pour ajouter un point. Glissez les points pour régler le temps et le niveau. Sélectionnez un point intermédiaire puis supprimez-le.",
+    brightnessAtZero: "Noir",
+    brightnessAtFull: "Niveau du clip",
+    removeBrightnessPoint: "Supprimer le point",
+    resetBrightnessCurve: "Réinitialiser la courbe",
+    brightnessCurveLimit: "Une courbe peut contenir au maximum 64 points.",
     effectKind: "Type de clip",
     colorStep: "Couleur",
     nativeEffect: "Effet natif",
@@ -265,6 +279,10 @@ const STYLE = `
   .track-lane-content { position:relative; min-height:78px; background-image:linear-gradient(to right,var(--fx-border) 1px,transparent 1px); background-size:96px 100%; }
   .clip-block { position:absolute; top:10px; height:58px; min-width:22px; border:1px solid rgba(255,255,255,.4); border-radius:10px; color:#fff; text-align:left; overflow:hidden; padding:7px 12px 7px 9px; display:flex; flex-direction:column; justify-content:space-between; box-shadow:0 4px 12px rgba(0,0,0,.18),inset 0 0 20px rgba(0,0,0,.14); touch-action:none; }
   .clip-block.active { outline:2px solid #fff; outline-offset:1px; z-index:2; }
+  .clip-envelope { position:absolute; inset:0; width:100%; height:100%; opacity:.75; pointer-events:none; }
+  .clip-envelope polygon { fill:rgba(255,255,255,.18); }
+  .clip-envelope polyline { fill:none; stroke:rgba(255,255,255,.9); stroke-width:1.5; vector-effect:non-scaling-stroke; }
+  .clip-envelope circle { fill:#fff; }
   .transition-mark { position:absolute; z-index:0; inset:0 auto 0 0; border-right:2px solid rgba(255,255,255,.8); background:repeating-linear-gradient(135deg,rgba(255,255,255,.38) 0 2px,transparent 2px 7px); pointer-events:none; }
   .clip-title,.clip-time { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; text-shadow:0 1px 4px rgba(0,0,0,.75); }
   .clip-title,.clip-time { position:relative; z-index:1; }
@@ -314,6 +332,21 @@ const STYLE = `
   .color-value { font:12px ui-monospace,monospace; color:var(--fx-muted); }
   input[type="range"] { width:100%; accent-color:var(--fx-accent); }
   .range-label { display:flex; justify-content:space-between; gap:8px; }
+  .curve-editor { display:grid; gap:7px; }
+  .curve-heading { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; }
+  .curve-actions { display:flex; gap:5px; }
+  .curve-heading button { padding:5px 8px; font-size:10px; }
+  .curve-layout { display:grid; grid-template-columns:auto minmax(0,1fr); align-items:stretch; gap:8px; }
+  .curve-levels { display:flex; flex-direction:column; justify-content:space-between; color:var(--fx-muted); font-size:9px; white-space:nowrap; padding:2px 0; }
+  .brightness-curve { display:block; width:100%; height:126px; overflow:visible; border:1px solid var(--fx-border); border-radius:10px; background:linear-gradient(to top,color-mix(in srgb,var(--fx-accent) 15%,transparent),transparent 90%),var(--primary-background-color); touch-action:none; cursor:crosshair; }
+  .curve-grid { stroke:var(--fx-border); stroke-width:1; vector-effect:non-scaling-stroke; pointer-events:none; }
+  .curve-area { fill:color-mix(in srgb,var(--fx-accent) 18%,transparent); pointer-events:none; }
+  .curve-line { fill:none; stroke:var(--fx-accent); stroke-width:2.5; stroke-linecap:round; stroke-linejoin:round; vector-effect:non-scaling-stroke; pointer-events:none; }
+  .curve-point { fill:var(--primary-background-color); stroke:var(--fx-accent); stroke-width:2.5; vector-effect:non-scaling-stroke; cursor:ns-resize; }
+  .curve-point.endpoint { fill:var(--fx-accent); }
+  .curve-point.selected { stroke:#fff; stroke-width:3.5; }
+  .curve-time-labels { display:flex; justify-content:space-between; margin-left:38px; color:var(--fx-muted); font-size:9px; }
+  .curve-help { margin:0; color:var(--fx-muted); font-size:10px; line-height:1.45; }
   .step-actions { margin-top:2px; }
   .step-actions button { flex:1; }
   .ai-card { margin-top:14px; padding-bottom:15px; }
@@ -344,6 +377,25 @@ const timeLabel = (seconds) => {
   const whole = Math.floor(seconds);
   return `${String(Math.floor(whole / 60)).padStart(2, "0")}:${String(whole % 60).padStart(2, "0")}`;
 };
+const curveCoordinates = (point) => ({
+  x: 8 + Number(point.time) * 284,
+  y: 8 + (1 - Number(point.value)) * 104,
+});
+const curvePointString = (points) => points.map((point) => {
+  const { x, y } = curveCoordinates(point);
+  return `${x.toFixed(2)},${y.toFixed(2)}`;
+}).join(" ");
+const curveHandlesHtml = (points, duration, selectedIndex = null) =>
+  points.map((point, index) => {
+    const { x, y } = curveCoordinates(point);
+    const percent = Math.round(point.value * 100);
+    const time = (point.time * duration).toFixed(1);
+    const selected = selectedIndex === index ? "selected" : "";
+    const endpoint = index === 0 || index === points.length - 1 ? "endpoint" : "";
+    return `<circle class="curve-point ${endpoint} ${selected}" data-curve-index="${index}"
+      cx="${x.toFixed(2)}" cy="${y.toFixed(2)}" r="5" tabindex="0"
+      aria-label="${percent}% at ${time} seconds" />`;
+  }).join("");
 
 class HomeAssistantFxSequencer extends HTMLElement {
   constructor() {
@@ -363,6 +415,7 @@ class HomeAssistantFxSequencer extends HTMLElement {
     this._selectedId = null;
     this._selectedTrackId = null;
     this._selectedClipId = null;
+    this._selectedBrightnessPoint = null;
     this._drag = null;
     this._mode = "off";
     this._view = "studio";
@@ -383,6 +436,7 @@ class HomeAssistantFxSequencer extends HTMLElement {
     this.shadowRoot.addEventListener("pointermove", (event) => this._onPointerMove(event));
     this.shadowRoot.addEventListener("pointerup", (event) => this._onPointerUp(event));
     this.shadowRoot.addEventListener("pointercancel", (event) => this._onPointerUp(event));
+    this.shadowRoot.addEventListener("dblclick", (event) => this._onDoubleClick(event));
   }
 
   set hass(value) {
@@ -736,11 +790,26 @@ class HomeAssistantFxSequencer extends HTMLElement {
         const transitionLabel = itemClip.transition
           ? ` · T ${Number(itemClip.transition).toFixed(1)}s`
           : "";
+        const clipEnvelope = itemClip.brightness_curve
+          ? (() => {
+            const points = itemClip.brightness_curve
+              .map((point) => `${(point.time * 100).toFixed(1)},${((1 - point.value) * 100).toFixed(1)}`)
+              .join(" ");
+            return `<svg class="clip-envelope" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+              <polygon points="0,100 ${points} 100,100"></polygon>
+              <polyline points="${points}"></polyline>
+              ${itemClip.brightness_curve.map((point) =>
+                `<circle cx="${(point.time * 100).toFixed(1)}" cy="${((1 - point.value) * 100).toFixed(1)}" r="2"></circle>`
+              ).join("")}
+            </svg>`;
+          })()
+          : "";
         return `<button class="clip-block ${item.id === this._selectedTrackId && itemClip.id === this._selectedClipId ? "active" : ""}"
           style="left:${itemClip.start * PIXELS_PER_SECOND}px;width:${width}px;background:${background}"
           data-track-id="${escapeHtml(item.id)}" data-clip-id="${escapeHtml(itemClip.id)}"
-          aria-label="${escapeHtml(label)} at ${Number(itemClip.start).toFixed(1)} seconds for ${Number(itemClip.duration).toFixed(1)} seconds${itemClip.transition ? ` with a ${Number(itemClip.transition).toFixed(1)} second transition` : ""}">
+          aria-label="${escapeHtml(label)} at ${Number(itemClip.start).toFixed(1)} seconds for ${Number(itemClip.duration).toFixed(1)} seconds${itemClip.transition ? ` with a ${Number(itemClip.transition).toFixed(1)} second transition` : ""}${itemClip.brightness_curve ? ", with brightness envelope" : ""}">
           ${transitionWidth ? `<span class="transition-mark" style="width:${transitionWidth}px" title="${t.transitionLegend}"></span>` : ""}
+          ${clipEnvelope}
           <span class="clip-title">${escapeHtml(label)}</span>
           <span class="clip-time">${Number(itemClip.start).toFixed(1)}s · ${Number(itemClip.duration).toFixed(1)}s${transitionLabel}</span>
           <span class="resize-handle" data-resize-handle aria-label="Resize clip"></span>
@@ -821,6 +890,58 @@ class HomeAssistantFxSequencer extends HTMLElement {
       : clipKind === "plugin" || clipKind === "ledfx"
         ? `<label class="field">${clipKind === "ledfx" ? t.ledfxOptions : t.pluginOptions}<textarea data-clip-field="options">${escapeHtml(JSON.stringify(clip.options || {}, null, 2))}</textarea></label>`
         : "";
+    const brightnessCurve = clip?.brightness_curve || [
+      { time: 0, value: 1 },
+      { time: 1, value: 1 },
+    ];
+    const selectedBrightnessPoint = this._selectedBrightnessPoint &&
+      this._selectedBrightnessPoint.clipId === clip?.id
+      ? this._selectedBrightnessPoint.index
+      : null;
+    const canRemoveBrightnessPoint = Boolean(
+      clip?.brightness_curve &&
+      selectedBrightnessPoint > 0 &&
+      selectedBrightnessPoint < brightnessCurve.length - 1
+    );
+    const curvePath = curvePointString(brightnessCurve);
+    const curveArea = `8,112 ${curvePath} 292,112`;
+    const curveHandles = curveHandlesHtml(
+      brightnessCurve,
+      clip?.duration || 0,
+      selectedBrightnessPoint,
+    );
+    const brightnessCurveEditor = clip && !["off", "ledfx"].includes(clipKind)
+      ? `<div class="field curve-editor">
+          <div class="curve-heading">
+            <span>${t.brightnessEnvelope}</span>
+            <div class="curve-actions">
+              <button type="button" data-action="remove-brightness-point"
+                ${canRemoveBrightnessPoint ? "" : "disabled"}>${t.removeBrightnessPoint}</button>
+              <button type="button" data-action="reset-brightness-curve"
+                ${clip.brightness_curve ? "" : "disabled"}>${t.resetBrightnessCurve}</button>
+            </div>
+          </div>
+          <div class="curve-layout">
+            <div class="curve-levels"><span>${t.brightnessAtFull}</span><span>${t.brightnessAtZero}</span></div>
+            <svg class="brightness-curve" data-brightness-curve viewBox="0 0 300 120"
+              preserveAspectRatio="none" aria-label="${t.brightnessEnvelope}">
+              <g class="curve-grid">
+                <line x1="8" y1="8" x2="292" y2="8"></line>
+                <line x1="8" y1="60" x2="292" y2="60"></line>
+                <line x1="8" y1="112" x2="292" y2="112"></line>
+                <line x1="8" y1="8" x2="8" y2="112"></line>
+                <line x1="150" y1="8" x2="150" y2="112"></line>
+                <line x1="292" y1="8" x2="292" y2="112"></line>
+              </g>
+              <polygon class="curve-area" data-curve-area points="${curveArea}"></polygon>
+              <polyline class="curve-line" data-curve-line points="${curvePath}"></polyline>
+              <g data-curve-points>${curveHandles}</g>
+            </svg>
+          </div>
+          <div class="curve-time-labels"><span>0s</span><span>${Number(clip.duration).toFixed(1)}s</span></div>
+          <p class="curve-help">${t.brightnessEnvelopeHelp}</p>
+        </div>`
+      : "";
     const newTargetPicker = this._renderTargetPicker("new");
     const trackTargetPicker = this._renderTargetPicker(
       "track",
@@ -934,6 +1055,7 @@ class HomeAssistantFxSequencer extends HTMLElement {
                       <label class="field"><span class="range-label"><span>${t.brightness}</span><span data-brightness-value>${clip.brightness}/255</span></span>
                         <input type="range" data-clip-field="brightness" min="0" max="255" step="1" value="${clip.brightness}">
                       </label>
+                      ${brightnessCurveEditor}
                       <label class="loop"><input type="checkbox" data-clip-field="sync_to_music" ${clip.sync_to_music ? "checked" : ""} ${selectedPlugin && !selectedPlugin.supports_music_sync ? "disabled" : ""}> ${t.syncToMusic}</label>
                     ` : ""}
                     <div class="step-actions">
@@ -1070,6 +1192,7 @@ class HomeAssistantFxSequencer extends HTMLElement {
           delete clip.effect;
           delete clip.plugin_id;
           delete clip.options;
+          delete clip.brightness_curve;
           delete clip.color;
           delete clip.sync_to_music;
         } else if (target.value === "native") {
@@ -1087,6 +1210,7 @@ class HomeAssistantFxSequencer extends HTMLElement {
           delete clip.color;
           delete clip.plugin_id;
           clip.options = {};
+          delete clip.brightness_curve;
           delete clip.sync_to_music;
           delete clip.transition;
         } else {
@@ -1173,6 +1297,26 @@ class HomeAssistantFxSequencer extends HTMLElement {
         this._selectTargetGroup(button);
       } else if (action === "play-listed") {
         await this._playSequence(button.dataset.id);
+      } else if (action === "remove-brightness-point") {
+        const clip = this._selectedClip;
+        const selection = this._selectedBrightnessPoint;
+        if (
+          clip?.brightness_curve &&
+          selection?.clipId === clip.id &&
+          selection.index > 0 &&
+          selection.index < clip.brightness_curve.length - 1
+        ) {
+          clip.brightness_curve.splice(selection.index, 1);
+          this._selectedBrightnessPoint = null;
+          this._changed();
+        }
+      } else if (action === "reset-brightness-curve") {
+        const clip = this._selectedClip;
+        if (clip?.brightness_curve) {
+          delete clip.brightness_curve;
+          this._selectedBrightnessPoint = null;
+          this._changed();
+        }
       } else if (action === "new-sequence") this._newSequence();
       else if (action === "select-sequence") this._selectSequence(button.dataset.id);
       else if (action === "add-track") this._addTrack();
@@ -1397,7 +1541,108 @@ class HomeAssistantFxSequencer extends HTMLElement {
     this._changed();
   }
 
+  _brightnessCurvePosition(event, svg) {
+    const bounds = svg.getBoundingClientRect();
+    const x = ((event.clientX - bounds.left) / bounds.width) * 300;
+    const y = ((event.clientY - bounds.top) / bounds.height) * 120;
+    return {
+      time: Math.max(0, Math.min(1, (x - 8) / 284)),
+      value: Math.max(0, Math.min(1, 1 - (y - 8) / 104)),
+    };
+  }
+
+  _drawBrightnessCurve(svg, points) {
+    const path = curvePointString(points);
+    svg.querySelector("[data-curve-area]").setAttribute(
+      "points",
+      `8,112 ${path} 292,112`,
+    );
+    svg.querySelector("[data-curve-line]").setAttribute("points", path);
+    const clip = this._selectedClip;
+    const selectedIndex = this._selectedBrightnessPoint &&
+      this._selectedBrightnessPoint.clipId === clip?.id
+      ? this._selectedBrightnessPoint.index
+      : null;
+    svg.querySelector("[data-curve-points]").innerHTML = curveHandlesHtml(
+      points,
+      clip?.duration || 0,
+      selectedIndex,
+    );
+    const selection = this._selectedBrightnessPoint;
+    const removeButton = this.shadowRoot.querySelector(
+      '[data-action="remove-brightness-point"]',
+    );
+    if (removeButton) {
+      removeButton.disabled = !(
+        selection &&
+        selection.clipId === clip?.id &&
+        selection.index > 0 &&
+        selection.index < points.length - 1
+      );
+    }
+  }
+
+  _onDoubleClick(event) {
+    const point = event.target.closest("[data-curve-index]");
+    const clip = this._selectedClip;
+    if (!point || !clip?.brightness_curve) return;
+    const index = Number(point.dataset.curveIndex);
+    if (index <= 0 || index >= clip.brightness_curve.length - 1) return;
+    clip.brightness_curve.splice(index, 1);
+    this._selectedBrightnessPoint = null;
+    event.preventDefault();
+    this._changed();
+  }
+
   _onPointerDown(event) {
+    const curve = event.target.closest("[data-brightness-curve]");
+    if (curve && event.button === 0) {
+      const clip = this._selectedClip;
+      if (!clip) return;
+      const points = (clip.brightness_curve || [
+        { time: 0, value: 1 },
+        { time: 1, value: 1 },
+      ]).map((point) => ({ ...point }));
+      const targetPoint = event.target.closest("[data-curve-index]");
+      let pointIndex;
+      if (targetPoint) {
+        pointIndex = Number(targetPoint.dataset.curveIndex);
+      } else {
+        if (points.length >= 64) {
+          this._setNotice(this._t.brightnessCurveLimit, true);
+          return;
+        }
+        const position = this._brightnessCurvePosition(event, curve);
+        const foundIndex = points.findIndex((point) => point.time >= position.time);
+        pointIndex = foundIndex === -1
+          ? points.length - 1
+          : Math.max(1, foundIndex);
+        const lower = points[pointIndex - 1].time + 0.01;
+        const upper = points[pointIndex].time - 0.01;
+        if (lower > upper) return;
+        position.time = Math.max(lower, Math.min(upper, position.time));
+        points.splice(pointIndex, 0, {
+          time: Math.round(position.time * 1000) / 1000,
+          value: Math.round(position.value * 1000) / 1000,
+        });
+        clip.brightness_curve = points;
+      }
+      this._selectedBrightnessPoint = {
+        clipId: clip.id,
+        index: pointIndex,
+      };
+      this._drag = {
+        type: "brightness-curve",
+        pointerId: event.pointerId,
+        svg: curve,
+        pointIndex,
+        changed: !targetPoint,
+      };
+      curve.setPointerCapture?.(event.pointerId);
+      this._drawBrightnessCurve(curve, points);
+      event.preventDefault();
+      return;
+    }
     const button = event.target.closest(".clip-block");
     if (!button || event.button !== 0) return;
     const track = this._sequence?.tracks.find((item) => item.id === button.dataset.trackId);
@@ -1419,6 +1664,33 @@ class HomeAssistantFxSequencer extends HTMLElement {
 
   _onPointerMove(event) {
     if (!this._drag || event.pointerId !== this._drag.pointerId) return;
+    if (this._drag.type === "brightness-curve") {
+      const clip = this._selectedClip;
+      const points = clip?.brightness_curve;
+      if (!clip || !points) return;
+      const pointIndex = this._drag.pointIndex;
+      const position = this._brightnessCurvePosition(event, this._drag.svg);
+      const point = points[pointIndex];
+      if (pointIndex === 0) position.time = 0;
+      else if (pointIndex === points.length - 1) position.time = 1;
+      else {
+        const lower = points[pointIndex - 1].time + 0.01;
+        const upper = points[pointIndex + 1].time - 0.01;
+        position.time = Math.max(lower, Math.min(upper, position.time));
+      }
+      const nextPoint = {
+        time: Math.round(position.time * 1000) / 1000,
+        value: Math.round(position.value * 1000) / 1000,
+      };
+      if (
+        Math.abs(nextPoint.time - point.time) < 0.005 &&
+        Math.abs(nextPoint.value - point.value) < 0.005
+      ) return;
+      points[pointIndex] = nextPoint;
+      this._drag.changed = true;
+      this._drawBrightnessCurve(this._drag.svg, points);
+      return;
+    }
     const delta = (event.clientX - this._drag.startX) / PIXELS_PER_SECOND;
     if (this._drag.resize) {
       const duration = Math.max(0.05, Math.min(3600 - this._drag.start, this._drag.duration + delta));
@@ -1433,6 +1705,10 @@ class HomeAssistantFxSequencer extends HTMLElement {
     if (!this._drag || event.pointerId !== this._drag.pointerId) return;
     const drag = this._drag;
     this._drag = null;
+    if (drag.type === "brightness-curve") {
+      if (drag.changed) this._changed();
+      return;
+    }
     const delta = (event.clientX - drag.startX) / PIXELS_PER_SECOND;
     if (Math.abs(delta) < 0.06) {
       this._render();

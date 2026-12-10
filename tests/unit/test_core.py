@@ -267,6 +267,70 @@ class SequenceValidationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "duration"):
             validate_sequence(sequence)
 
+    def test_validates_brightness_curve_points(self):
+        sequence = {
+            "id": "envelope",
+            "name": "Envelope",
+            "steps": [
+                {
+                    "duration": 2,
+                    "color": [255, 0, 0],
+                    "brightness": 180,
+                    "brightness_curve": [
+                        {"time": 0, "value": 0},
+                        {"time": 0.5, "value": 0.5},
+                        {"time": 1, "value": 1},
+                    ],
+                }
+            ],
+        }
+        normalized = validate_sequence(sequence)
+        self.assertEqual(
+            normalized["steps"][0]["brightness_curve"],
+            [
+                {"time": 0.0, "value": 0.0},
+                {"time": 0.5, "value": 0.5},
+                {"time": 1.0, "value": 1.0},
+            ],
+        )
+
+        invalid_curves = (
+            [{"time": 0.1, "value": 0}, {"time": 1, "value": 1}],
+            [{"time": 0, "value": 0}, {"time": 0, "value": 1}],
+            [{"time": 0, "value": 0}, {"time": 1, "value": 1.1}],
+        )
+        for curve in invalid_curves:
+            with self.subTest(curve=curve):
+                invalid = {
+                    **sequence,
+                    "steps": [{**sequence["steps"][0], "brightness_curve": curve}],
+                }
+                with self.assertRaisesRegex(ValueError, "brightness curve"):
+                    validate_sequence(invalid)
+
+        for kind, options in (
+            ("off", {}),
+            ("ledfx", {"effect": "sparkle"}),
+        ):
+            with self.subTest(kind=kind):
+                invalid = {
+                    "id": "unsupported_curve",
+                    "name": "Unsupported curve",
+                    "steps": [
+                        {
+                            "duration": 1,
+                            "kind": kind,
+                            "brightness_curve": [
+                                {"time": 0, "value": 0},
+                                {"time": 1, "value": 1},
+                            ],
+                            **options,
+                        }
+                    ],
+                }
+                with self.assertRaisesRegex(ValueError, "not supported"):
+                    validate_sequence(invalid, allowed_ledfx_effects=["sparkle"])
+
     def test_rejects_non_normalized_audio_features(self):
         with self.assertRaisesRegex(ValueError, "bass"):
             validate_audio_features({"bass": 1.1, "mid": 0, "treble": 0, "rms": 0})
@@ -648,6 +712,49 @@ class SpectrumEngineTests(unittest.TestCase):
 
 
 class SequencePlayerTests(unittest.IsolatedAsyncioTestCase):
+    async def test_timeline_interpolates_brightness_curve_during_playback(self):
+        write_frame = AsyncMock()
+        player = SequencePlayer(write_frame, min_step_interval=0.01)
+        sequence = {
+            "id": "fade",
+            "name": "Fade",
+            "repeat": False,
+            "tracks": [
+                {
+                    "id": "light",
+                    "name": "Light",
+                    "entity_ids": ["light.one"],
+                    "clips": [
+                        {
+                            "id": "clip",
+                            "start": 0,
+                            "duration": 0.25,
+                            "kind": "color",
+                            "color": [255, 0, 0],
+                            "brightness": 200,
+                            "brightness_curve": [
+                                {"time": 0, "value": 0},
+                                {"time": 1, "value": 1},
+                            ],
+                        }
+                    ],
+                }
+            ],
+        }
+
+        await player.play(sequence, allowed_entity_ids=["light.one"])
+        await player._task
+
+        frames = [
+            call.args[0]
+            for call in write_frame.await_args_list
+            if call.args[0].is_on
+        ]
+        self.assertGreaterEqual(len(frames), 2)
+        self.assertEqual(frames[0].brightness, 0)
+        self.assertGreater(frames[-1].brightness, frames[0].brightness)
+        self.assertLessEqual(frames[-1].brightness, 200)
+
     async def test_timeline_writes_independent_on_and_off_clips_to_targets(self):
         write_frame = AsyncMock()
         player = SequencePlayer(write_frame, min_step_interval=0.01)

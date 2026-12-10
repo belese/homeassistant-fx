@@ -6,5 +6,5 @@
   "documentation": "https://github.com/belese/homeassistant-fx",
   "iot_class": "local_push",
   "requirements": ["PyYAML>=6.0"],
-  "version": "0.1.2"
+  "version": "0.1.3"
 }

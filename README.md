@@ -23,6 +23,9 @@ The project is distributed under GPL-3.0-only; see `LICENSE`.
 - Pick lights in a searchable, Home Assistant-style list grouped by their
   registry area and labels; select or deselect a whole group when creating or
   editing a track.
+- Shape each clip's brightness with a visual, draggable envelope: click to add
+  keyframes, drag them in time and level, and remove points individually. The
+  bottom of the curve is black; the top is the clip's selected brightness.
 - Use the Live view to monitor light colors, on/off states, and brightness,
   see the active sequence or audio-reactive output, and start a saved sequence.
 - Use the bundled `multi_gradient` and `multi_wave` sequence effects for

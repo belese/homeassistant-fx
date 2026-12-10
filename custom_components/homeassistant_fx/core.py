@@ -166,6 +166,69 @@ class LightFrame:
     transition: float | None = None
 
 
+def _validate_brightness_curve(raw_curve: Any, step_index: int) -> list[dict[str, float]]:
+    if not isinstance(raw_curve, list) or not 2 <= len(raw_curve) <= 64:
+        raise ValueError(
+            f"Step {step_index} brightness curve must contain between 2 and 64 points"
+        )
+
+    curve: list[dict[str, float]] = []
+    previous_time = -1.0
+    for point_index, point in enumerate(raw_curve):
+        if not isinstance(point, Mapping):
+            raise ValueError(
+                f"Step {step_index} brightness curve point {point_index} must be an object"
+            )
+        time = point.get("time")
+        value = point.get("value")
+        if (
+            isinstance(time, bool)
+            or not isinstance(time, (int, float))
+            or not isfinite(time)
+            or not 0 <= time <= 1
+        ):
+            raise ValueError(
+                f"Step {step_index} brightness curve times must be from 0 to 1"
+            )
+        if (
+            isinstance(value, bool)
+            or not isinstance(value, (int, float))
+            or not isfinite(value)
+            or not 0 <= value <= 1
+        ):
+            raise ValueError(
+                f"Step {step_index} brightness curve values must be from 0 to 1"
+            )
+        if time <= previous_time:
+            raise ValueError(
+                f"Step {step_index} brightness curve times must be strictly increasing"
+            )
+        previous_time = float(time)
+        curve.append({"time": float(time), "value": float(value)})
+
+    if curve[0]["time"] != 0 or curve[-1]["time"] != 1:
+        raise ValueError(
+            f"Step {step_index} brightness curve must start at 0 and end at 1"
+        )
+    return curve
+
+
+def _apply_brightness_curve(
+    frame: LightFrame, step: Mapping[str, Any], elapsed: float
+) -> LightFrame:
+    curve = step.get("brightness_curve")
+    if not curve:
+        return frame
+
+    position = min(1.0, max(0.0, elapsed / step["duration"]))
+    for left, right in zip(curve, curve[1:]):
+        if position <= right["time"]:
+            fraction = (position - left["time"]) / (right["time"] - left["time"])
+            value = left["value"] + (right["value"] - left["value"]) * fraction
+            return replace(frame, brightness=round(frame.brightness * value))
+    return replace(frame, brightness=round(frame.brightness * curve[-1]["value"]))
+
+
 def register_sequence_effect(
     name: str, factory: PluginFactory[SequenceEffectBridge]
 ) -> None:
@@ -447,6 +510,14 @@ def validate_sequence(
                         f"Step {index} native effect does not support music sync"
                     )
                 normalized_step.update(kind=kind, effect=effect)
+        if "brightness_curve" in step:
+            if kind in ("off", "ledfx"):
+                raise ValueError(
+                    f"Step {index} brightness curves are not supported for {kind} clips"
+                )
+            normalized_step["brightness_curve"] = _validate_brightness_curve(
+                step["brightness_curve"], index
+            )
         normalized_steps.append(normalized_step)
 
     return {
@@ -764,8 +835,10 @@ class SequencePlayer:
                         entity_ids=(entity_id,),
                     )
                     active_clips[entity_id] = id(clip)
-                    animated = clip_kind in ("native", "plugin") or bool(
-                        clip.get("sync_to_music")
+                    animated = (
+                        clip_kind in ("native", "plugin")
+                        or bool(clip.get("sync_to_music"))
+                        or bool(clip.get("brightness_curve"))
                     )
                 if animated or previous_frames.get(entity_id) != frame:
                     await self._write_frame(frame)
@@ -774,13 +847,15 @@ class SequencePlayer:
             await asyncio.sleep(interval)
 
     async def _run_unsynchronized_step(self, step: Mapping[str, Any]) -> None:
-        if step.get("kind", "color") in ("native", "plugin"):
-            await self._run_native_effect(step)
+        if step.get("kind", "color") in ("native", "plugin") or step.get(
+            "brightness_curve"
+        ):
+            await self._run_animated_step(step)
             return
         await self._write_frame(self._frame_for_step(step, self._audio_features))
         await asyncio.sleep(max(step["duration"], self._min_step_interval))
 
-    async def _run_native_effect(self, step: Mapping[str, Any]) -> None:
+    async def _run_animated_step(self, step: Mapping[str, Any]) -> None:
         interval = max(self._min_step_interval, 0.1)
         loop = asyncio.get_running_loop()
         started = loop.time()
@@ -821,6 +896,19 @@ class SequencePlayer:
                 await asyncio.sleep(min(interval, remaining))
 
     def _frame_for_step(
+        self,
+        step: Mapping[str, Any],
+        features: Mapping[str, float],
+        elapsed: float = 0.0,
+        sync_to_music: bool = False,
+        apply_transition: bool = True,
+    ) -> LightFrame:
+        frame = self._base_frame_for_step(
+            step, features, elapsed, sync_to_music, apply_transition
+        )
+        return _apply_brightness_curve(frame, step, elapsed)
+
+    def _base_frame_for_step(
         self,
         step: Mapping[str, Any],
         features: Mapping[str, float],
